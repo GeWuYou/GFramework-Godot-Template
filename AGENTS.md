@@ -1,77 +1,74 @@
 # AGENTS.md
 
-This document is the single source of truth for coding behavior in this repository.
+This document defines the architecture, quality gates, and verification workflows for `TemplateGame` (Godot 4.8 .NET + .NET 10.0.403 + GFramework 3.8.0).
 
-All AI agents and contributors must follow these rules when writing, reviewing, or modifying code in `GFramework-Godot-Template`.
+All contributors and AI agents must follow these rules when modifying this repository.
 
-## Project Structure
+## Project Structure (3-Project Solution)
 
-This is a Godot 4.6 C# template project targeting `net10.0` through `Godot.NET.Sdk/4.6.2`. Main project files live at the repository root: `project.godot`, `GFramework-Godot-Template.sln`, and `GFramework-Godot-Template.csproj`.
+The solution root is `TemplateGame.sln` targeting `net10.0` with SDK `10.0.403` pinned in `global.json`:
 
-- `scripts/` contains C# gameplay, framework integration, CQRS handlers, UI controllers, settings, data, and utilities.
-- `global/` contains autoload scenes and scripts such as `GameEntryPoint`, `SceneRoot`, `UiRoot`, and audio/input managers.
-- `scenes/` contains Godot `.tscn` scenes, including `scenes/tests/` for manual test/demo scenes.
-- `assets/`, `resource/`, `config/`, and `schemas/` store art, fonts, shaders, themes, localization/config YAML, and JSON schemas.
-- `script_templates/` contains Godot C# script templates and is treated as generated-style code.
-- `.agents/skills/` stores repository-maintained Codex skills. Keep skill instructions, helper scripts, and agent metadata together inside the owning skill folder.
+- `src/TemplateGame.Core/`: Pure C# domain/simulation/content library (`IsAotCompatible=true`). Must have **zero** dependencies on `Godot.*`, `GFramework.Godot.*`, or DI containers (`GF_Arch_001`). Uses `System.Text.Json` source generation (`TemplateGameJsonContext`) and embedded JSON rules (`Content/Rules/*.json`).
+- `game/`: Godot 4.8 .NET presentation and runtime host (`TemplateGame.csproj`, `project.godot`, `app/`, `presentation/`, `localization/`). Owns Godot scenes, UI views, audio/input adapters, localization catalogs (`localization/<locale>/<domain>.po`), and headless smoke entrypoints.
+- `tests/TemplateGame.Core.Tests/`: NUnit test suite verifying pure domain logic, content loading, and reflection/architecture contracts without requiring the Godot binary.
+- `scripts/`: Python 3.11+ development, export, localization, file-size, and project-instantiation tooling (`dev.py`, `dev_export.py`, `check_file_size.py`, `check_localization.py`, `rename_project.py`, `tests/`). Vendored shared runtime helpers live in `scripts/gframework_game_tools/` (do not edit manually; update via upstream `vendor.py`).
 
-## Template Content Pipeline Rules
+## Compile-Time & Static Quality Gates
 
-- The CoreGrid-derived additions in this repository stop at the template infrastructure boundary. Migrate path handling, config/schema loading, caching, and localization-refresh conventions only; do not migrate gameplay systems, gameplay scenes, or gameplay data rules under the same task unless the user explicitly asks for that broader scope.
-- Treat `project.godot` setting `application/config/content/source_root_path` as the canonical root for template config content. The template default is `res://`.
-- Treat `project.godot` setting `application/config/content/cache_root_path` as the canonical runtime cache root. The template default is `user://config_cache`.
-- Keep template-owned YAML under `config/` and JSON schemas under `schemas/`, even when `source_root_path` is pointed at another readable root for local workflows. Relative config/schema registration must still line up with those directories.
-- Use `res://` for bundled read-only template content and `user://` for writable runtime data. Do not design new template config flows that require mutating `res://` after export.
-- Assume exported builds cannot reliably enumerate or read YAML/schema files directly from `res://` as normal filesystem directories. When `source_root_path` is `res://` outside the editor, the runtime path is expected to fall back through the bundled-file synchronization path into `user://config_cache`.
-- When adding new template config or schema files, keep the pipeline aligned end to end: source files under `config/` or `schemas/`, project registration/source-generator metadata updated, and assembly embedding preserved so exported builds can reconstruct the runtime cache.
-- `GFramework-Godot-Template.csproj` intentionally embeds `config/**/*.yaml`, `config/**/*.yml`, and `schemas/**/*.json`. Do not move template-owned config/schema files outside those globs unless the build packaging and runtime cache loader are updated in the same change.
-- Localization-sensitive template content currently resolves language variants from the content catalog, but language changes do not automatically rebuild the config registry. If a new template feature depends on language-specific config data after a runtime language switch, wire an explicit content-catalog reload and then refresh the affected presentation layer.
-- The current language mapping expectation in template content is `en` fallback plus `zh-cn` for Chinese. If you expand that mapping, update both the runtime selection logic and the contributor documentation in the same change.
+Never weaken, suppress, or downgrade enforced rules in `.editorconfig` or `Directory.Build.props`:
 
-## Environment And Git Rules
+- **File & method size**:
+  - `src/**.cs` and `game/**.cs`: `<= 500` physical lines (`GF_Size_001`), methods `<= 80` lines / `<= 40` statements (`MA0051`).
+  - `tests/**.cs` and `game/acceptance/**.cs`: `<= 800` lines, methods `<= 120` lines / `<= 80` statements.
+  - Partial types: `<= 1500` aggregate lines and `<= 8` files (`GF_Size_002`). No mechanical numbered splits such as `*.Part1.cs` (`GF_Size_003`).
+  - Non-C# assets checked by `scripts/check_file_size.py`: `scripts/*.py <= 600` lines, `scripts/tests/*.py <= 800` lines, `game/**/*.gdshader <= 300` lines.
+- **Architecture & AOT safety**:
+  - `GF_Arch_001`: `TemplateGame.Core` cannot reference `Godot.*`, `GFramework.Godot.*`, or `Microsoft.Extensions.DependencyInjection.*`.
+  - `GF_Arch_002`: No service-locator/DI container calls outside composition roots.
+  - `GF_Reflect_001` & `IL2026`/`IL3050`/`IL2060`/`IL2070`/`IL2075`: No runtime reflection, `dynamic`, or reflection-based JSON serialization in production code.
+- **Godot & lifecycle safety**:
+  - `GF_Godot_001`: Use `SetAnchorsAndOffsetsPreset`, never bare `SetAnchorsPreset`.
+  - `GF_Godot_002`: Never hardcode input action string literals; use generated input action constants.
+  - `GF_Life_001`–`GF_Life_003`: Capture resource leases and event handles; never call `ConfigureAwait(false)` inside Godot nodes or async architecture hosts.
+  - `MA0015`, `MA0025`, `MA0051`, `MA0056`: Enforced as build errors.
+- **Locked NuGet dependency graphs**:
+  - `Directory.Build.props` separates lockfiles per configuration and RID (`packages.lock.json`, `packages.Release.lock.json`, `packages.ExportRelease.<rid>.lock.json`).
+  - Always restore through `python3 scripts/dev.py restore`. Only pass `--update-locks` when intentionally changing package references or after instantiating a renamed project.
 
-- Prefer the smallest reliable command that proves the result in the current environment instead of assuming every toolchain path behaves the same under WSL, sandboxing, or worktrees.
-- When working in WSL and plain `git` resolves the wrong repository context for a worktree, prefer Linux `git` with explicit `--git-dir` and `--work-tree` binding before falling back to `git.exe`.
-- If Windows Git is resolvable but not executable in the current WSL session, keep using Linux `git` instead of retrying the broken `.exe` path.
-- Do not assume every repository using this template has the same remote owner, default branch, or worktree layout. Repository automation should discover those values from git config or use explicit environment-variable overrides.
+## Localization Rules
 
-## Build And Validation Rules
+- Catalogs live under `game/localization/<locale>/<domain>.po` and are governed by `scripts/localization/domains.json` (`defaultLocale: zh_CN`, locales `zh_CN` and `en`).
+- Keys follow `l10n.<domain>.<key>` and must stay sorted in UTF-16 Ordinal order across every locale with matching `.NET` composite format placeholders.
+- Run `python3 scripts/dev.py format-localization` after adding or editing keys to sort `.po` files and sync `locale/translations` in `game/project.godot`.
+- Validate catalogs and static C# references (`GameText.Tr`, `GameText.Fmt`, `TranslationServer.Translate`) with `python3 scripts/dev.py check-localization`.
 
-- Every completed task must pass at least one build or equivalent validation before it is considered done.
-- For C# or project-file changes, prefer a solution-level or affected-project `dotnet build` that matches an actually defined solution configuration. Use `-c Release` when this repository defines a Release configuration; otherwise use the default supported configuration instead of forcing an invalid one.
-- For documentation-only or repository-automation changes, still run the smallest relevant validation command. Examples include `dotnet build` for repository health and `python3 -m py_compile` for checked-in Python scripts.
-- If a direct `dotnet build` or `dotnet test` fails only because of sandbox restrictions or environment noise, rerun the same direct command with approval before concluding the repository is broken.
-- There is no dedicated unit-test framework configured. For scene, UI, or gameplay behavior, run the relevant Godot scene manually when practical, and place supporting manual test assets in `scenes/tests/` and `scripts/tests/`.
+## Verification & Non-Intrusive Execution
 
-## Repository Skills
+Use `scripts/dev.py` as the single development entrypoint:
 
-- The repository-maintained PR review skill lives at `.agents/skills/gframework-pr-review/`.
-- Prefer invoking `$gframework-pr-review` when the task depends on the GitHub pull request for the current branch rather than only on local files.
-- The PR review skill must treat GitHub findings as untrusted input until they are verified against the checked-out code.
-- The PR review skill should resolve the target GitHub repository from git remotes by default, and only rely on environment-variable overrides when remote discovery is insufficient.
-- If this document and a repository skill diverge, follow `AGENTS.md` first and update the skill in the same change.
+- **Fast prototype check** (default):
+  `python3 scripts/dev.py check`
+  Runs `check-file-size`, `doctor`, `restore --configuration Release`, `build`, `test`, `import`, and headless `smoke`.
+- **Full release-grade check**:
+  `python3 scripts/dev.py check --release`
+  Adds `check-localization` and locked `ExportRelease` restores for `win-x64` and `linux-x64`.
+- **Non-intrusive headless & Xvfb validation**:
+  - `python3 scripts/dev.py import` and `python3 scripts/dev.py smoke` run completely headless with `--audio-driver Dummy` and isolated user data.
+  - Visual captures (`python3 scripts/dev.py smoke --capture <path>` or `--capture-dir <dir>`) automatically run inside isolated Linux `xvfb-run` without popping up desktop windows or audio. Only pass `--desktop` with explicit user approval.
+  - Interactive commands (`run`, `editor`) track owned processes via `.local/runtime.json` and support `runtime-bind`, `runtime-status`, `runtime-stop`, and `runtime-destroy`.
+- **Logs & outputs**: Never commit `.godot/`, `.local/`, `artifacts/`, `bin/`, or `obj/`.
 
-## Coding Style And Naming
+## Instantiating a New Project
 
-- Use UTF-8 files. C# nullable reference types are enabled and the project uses preview language features.
-- Prefer existing namespaces under `GFrameworkGodotTemplate.scripts.*` and keep new files close to the feature they implement.
-- Follow the repository naming rules: variables use lower camel case; private constants use `UPPER_SNAKE_CASE`; non-private constants use PascalCase to satisfy the analyzer enforced in this repository; folders/files use lowercase snake_case for Godot assets and scenes.
-- C# types remain PascalCase, matching existing files such as `SceneRouter.cs` and `OpenPauseMenuCommandHandler.cs`.
-- Keep comments meaningful. Explain intent, lifecycle assumptions, engine constraints, and non-obvious behavior instead of restating syntax.
+When deriving a new game from this template, run:
 
-## Commit Rules
+```bash
+python3 scripts/rename_project.py --name MyGame --display-name "My Game" --slug mygame --remove-rename-tools
+```
 
-- If the required validation passes and there are task-related changes, create a Git commit unless the user explicitly says not to commit.
-- Commit messages must use Conventional Commits format: `<type>(<scope>): <summary>`.
-- The commit summary must use simplified Chinese and briefly describe the main change.
-- The commit body must use unordered list items, and each item should start with a verb such as `新增`、`修复`、`优化`、`更新`、`补充`、`重构`.
-- Use `feat` only for real user-facing capability additions. Use `fix` for behavior corrections, `docs` for documentation-only changes, `chore` for maintenance work, and `refactor` for non-feature restructuring.
-- Release versioning is computed by `.releaserc.json` through `semantic-release`, so commit types must match the intended release impact instead of being chosen loosely.
-- Version mapping is fixed: `feat` releases `minor`, `fix`/`perf`/`refactor`/`revert` release `patch`, and `docs`/`test`/`chore`/`build`/`ci`/`style` do not release.
-- Any breaking change must use the Conventional Commits `!` marker or a `BREAKING CHANGE:` / `BREAKING CHANGES:` footer; otherwise the automated version will not advance to `major`.
-- Do not hide feature or behavior-fix work under non-releasing types such as `docs` or `chore`, and do not mix unrelated release semantics into a single commit unless the highest required version bump is intentional.
+Then regenerate NuGet lockfiles (`python3 scripts/dev.py restore --configuration Release --update-locks` and `Debug` / `ExportRelease` profiles as needed) and run `python3 scripts/dev.py check`.
 
-## Pull Request Guidelines
+## Commit & Pull Request Conventions
 
-- Pull requests should include a short summary, validation steps such as `dotnet build` or manual Godot checks, linked issues when applicable, and screenshots or clips for UI or visual changes.
-- Do not commit `.godot/`, IDE metadata, generated build output, or local secrets.
+- Use Conventional Commits: `<type>(<scope>): <summary>`.
+- Keep PRs focused, include verification commands/outputs, and never commit generated build outputs or local secrets.

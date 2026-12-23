@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile Condition="'$(Configuration)' != 'ExportRelease'">true</GenerateDocumentationFile>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="GeWuYou.GFramework.Gameplay.Common" Version="$(GFrameworkVersion)" />
+    <InternalsVisibleTo Include="TemplateGame.Core.Tests" />
+    <EmbeddedResource Include="Content/Rules/*.json" LogicalName="TemplateGame.Core.Rules.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

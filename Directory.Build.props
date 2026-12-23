@@ -1,1 +1,50 @@
-﻿<Project />
+﻿<Project>
+  <PropertyGroup>
+    <GFrameworkVersion>3.8.0</GFrameworkVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Godot restores Debug with editor references and publishes per platform.
+         Keep each graph locked independently instead of overwriting one lock. -->
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <RestoreLockedMode Condition="'$(RestoreLockedMode)' == ''">true</RestoreLockedMode>
+    <NuGetLockFilePath Condition="'$(RuntimeIdentifier)' == '' and '$(Configuration)' == 'Debug'">$(MSBuildProjectDirectory)/packages.lock.json</NuGetLockFilePath>
+    <NuGetLockFilePath Condition="'$(RuntimeIdentifier)' == '' and '$(Configuration)' != 'Debug'">$(MSBuildProjectDirectory)/packages.$(Configuration).lock.json</NuGetLockFilePath>
+    <NuGetLockFilePath Condition="'$(RuntimeIdentifier)' != ''">$(MSBuildProjectDirectory)/packages.$(Configuration).$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
+    <Deterministic>true</Deterministic>
+    <GameVersionBase Condition="'$(GameVersionBase)' == '' and Exists('$(MSBuildThisFileDirectory)VERSION')">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</GameVersionBase>
+    <GameVersionBase Condition="'$(GameVersionBase)' == ''">2.0.0</GameVersionBase>
+    <VersionPrefix Condition="'$(VersionPrefix)' == '' and '$(GameVersionPrefix)' != ''">$(GameVersionPrefix)</VersionPrefix>
+    <VersionPrefix Condition="'$(VersionPrefix)' == ''">$(GameVersionBase)</VersionPrefix>
+    <VersionSuffix Condition="'$(VersionSuffix)' == '' and '$(GameVersionSuffix)' != ''">$(GameVersionSuffix)</VersionSuffix>
+    <VersionSuffix Condition="'$(VersionSuffix)' == '' and '$(GameReleaseBuild)' != 'true'">dev</VersionSuffix>
+    <FileVersion Condition="'$(FileVersion)' == '' and '$(GameFileVersion)' != ''">$(GameFileVersion)</FileVersion>
+    <InformationalVersion Condition="'$(InformationalVersion)' == '' and '$(GameInformationalVersion)' != ''">$(GameInformationalVersion)</InformationalVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease'">
+    <Optimize>true</Optimize>
+    <DebugSymbols>false</DebugSymbols>
+    <DebugType>none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <AllowedReferenceRelatedFileExtensions>.none</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(EmitGenerated)' == 'true'">
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.344">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="GeWuYou.GFramework.Analyzers" Version="$(GFrameworkVersion)">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

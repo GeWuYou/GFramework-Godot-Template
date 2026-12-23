@@ -1,0 +1,42 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TemplateGame", "game\TemplateGame.csproj", "{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E01}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TemplateGame.Core", "src\TemplateGame.Core\TemplateGame.Core.csproj", "{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E02}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TemplateGame.Core.Tests", "tests\TemplateGame.Core.Tests\TemplateGame.Core.Tests.csproj", "{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E03}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+		ExportDebug|Any CPU = ExportDebug|Any CPU
+		ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E01}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E01}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E01}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E01}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E01}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E02}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E02}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E02}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E02}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E02}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E02}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E02}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E02}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E03}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E03}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E03}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E03}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E03}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E03}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E03}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{8F3C9A10-4D2B-4E7A-9C51-1A2B3C4D5E03}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+	EndGlobalSection
+EndGlobal

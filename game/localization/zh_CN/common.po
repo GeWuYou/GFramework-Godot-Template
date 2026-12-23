@@ -1,0 +1,70 @@
+msgid ""
+msgstr ""
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "l10n.common.app_title"
+msgstr "模板游戏"
+
+msgid "l10n.common.btn_advance_turn"
+msgstr "推进回合"
+
+msgid "l10n.common.btn_back_menu"
+msgstr "返回主菜单"
+
+msgid "l10n.common.btn_close"
+msgstr "关闭"
+
+msgid "l10n.common.btn_quit"
+msgstr "退出游戏"
+
+msgid "l10n.common.btn_save"
+msgstr "保存"
+
+msgid "l10n.common.btn_settings"
+msgstr "系统设置"
+
+msgid "l10n.common.btn_start"
+msgstr "开始游戏"
+
+msgid "l10n.common.gameplay_heading"
+msgstr "对局演示"
+
+msgid "l10n.common.gameplay_stats"
+msgstr "回合：{0}  |  分数：{1}  |  生命：{2}"
+
+msgid "l10n.common.lang_en"
+msgstr "English"
+
+msgid "l10n.common.lang_zh"
+msgstr "中文"
+
+msgid "l10n.common.settings_language"
+msgstr "界面语言"
+
+msgid "l10n.common.settings_master_vol"
+msgstr "主音量"
+
+msgid "l10n.common.settings_music_vol"
+msgstr "音乐音量"
+
+msgid "l10n.common.settings_mute"
+msgstr "全部静音"
+
+msgid "l10n.common.settings_sfx_vol"
+msgstr "音效音量"
+
+msgid "l10n.common.settings_show_fps"
+msgstr "显示帧率角标"
+
+msgid "l10n.common.settings_title"
+msgstr "系统设置"
+
+msgid "l10n.common.settings_ui_vol"
+msgstr "界面音量"
+
+msgid "l10n.common.settings_vsync"
+msgstr "垂直同步"

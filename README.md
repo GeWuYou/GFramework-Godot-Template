@@ -1,78 +1,96 @@
 # GFramework-Godot-Template
 
+A modern **Godot 4.8 (.NET)** + **.NET 10** + **GFramework 3.8.0** game template with a strict 3-project architecture, compile-time Roslyn quality gates, deterministic locked NuGet restores, multi-domain `.po` localization, and cross-platform headless/Xvfb verification tooling.
 
+## Architecture Overview
 
-## 命名规范
- 
-1. 变量名：首字母小写，驼峰命名法
-2. 常量名：全大写，下划线分隔
-3. 文件夹和文件名： 全小写，下划线分隔
+```text
+TemplateGame.sln
+├── src/TemplateGame.Core/          # Pure C# simulation, rules, and AOT-safe JSON catalog (zero Godot refs)
+├── game/                           # Godot 4.8 .NET host, scenes, UI presentation, and gettext .po catalogs
+│   ├── TemplateGame.csproj
+│   ├── project.godot
+│   └── localization/{zh_CN,en}/common.po
+├── tests/TemplateGame.Core.Tests/  # Fast NUnit tests running purely on .NET 10 (no Godot binary needed)
+└── scripts/                        # Unified Python 3.11+ dev/verify/export/rename CLI
+```
 
-## 文件夹结构
+### Key Guardrails Built In
 
-- assets: 包含游戏资源，如美术、数据、字体、音乐和声音文件。
-- global: 存放全局C#脚本（例如GameEntryPoint.cs、UiRoot.cs）及相关场景文件，主要用于项目的全局入口点和UI根节点。
-- resource: 包含资源文件，如音频总线布局，并有着色器和主题的子目录，用于管理项目范围内的资源，如音频设置和UI主题。
-- scenes: 包含主场景文件（main.tscn）和一个tests子目录，通常用于存储Godot场景文件和测试场景。
-- script_templates: 包含Godot的自定义脚本模板，包括一个.editorconfig文件和用于标准化代码生成的Node子目录。
-- scripts: 组织为core和module子目录，包含GDScript或其他脚本，用于核心功能和模块化组件。 
+- **Strict Layer Isolation**: `TemplateGame.Core` enforces `IsAotCompatible=true` and forbids `Godot.*`, `GFramework.Godot.*`, and DI container references (`GF_Arch_001`, `GF_Arch_002`).
+- **Compile-Time Analyzer Gates**: Powered by `GeWuYou.GFramework.Analyzers` (`3.8.0`) and `Meziantou.Analyzer` (`3.0.344`) via `.editorconfig`:
+  - File and method ceilings (`GF_Size_001`–`GF_Size_003`, `MA0051`).
+  - Zero runtime reflection / trim-safe serialization (`GF_Reflect_001`, `IL2026`, `IL3050`, `IL2060`, `IL2070`, `IL2075`).
+  - Godot UI, input-action, and async lifecycle safety (`GF_Godot_001`, `GF_Godot_002`, `GF_Life_001`–`GF_Life_003`).
+- **Multi-Profile Locked Restores**: Separate NuGet lockfiles for `Debug`, `Release`, and `ExportRelease` (`win-x64` / `linux-x64`) prevent Godot editor restores from clobbering release or export dependency graphs.
+- **Multi-Domain Gettext Localization**: Sorted `.po` catalogs under `game/localization/<locale>/<domain>.po` validated for key parity, placeholder arity, Han-character leaks, and C# call-site references.
+- **Non-Intrusive Verification**: Headless `--import` and `--smoke` checks run without opening desktop windows; Linux screenshot captures isolate inside `xvfb-run` by default.
 
-## CoreGrid 模板内容管线约定
+## Prerequisites
 
-本模板开始吸收 CoreGrid 的非玩法层配置/内容管线约定，但边界仅限模板基础设施，不包含任何玩法逻辑、玩法数据结构或玩法迁移脚本。
+- **.NET SDK `10.0.403`** (pinned in `global.json`) with the `.NET 10` runtime.
+- **Python `3.11+`** (pure stdlib; no `pip install` required).
+- **Godot `4.8` (.NET / Mono)** — install automatically into a verified per-user cache with:
+  ```bash
+  python3 scripts/dev.py bootstrap-tools
+  ```
+- *(Optional, Linux screenshot capture)* `xvfb-run` (`xvfb` package) for offscreen visual smoke captures.
 
-### 路径设置
+## Quick Start
 
-- `project.godot` 中的 `application/config/content/source_root_path` 定义配置与 schema 的源目录，模板默认值为 `res://`。
-- `project.godot` 中的 `application/config/content/cache_root_path` 定义运行时缓存目录，模板默认值为 `user://config_cache`。
-- `source_root_path` 可以配置为 `res://`、`user://` 或原生绝对路径，但提交到模板仓库的源配置文件仍应放在 `config/` 与 `schemas/` 下。
-- `config/` 存放 YAML/YML 配置表，`schemas/` 存放 JSON Schema；生成代码和注册信息必须继续把它们视为相对 `source_root_path` 的内容根。
+### 1. Instantiate Your Project
 
-### `res://` 与 `user://` 规则
+Use `scripts/rename_project.py` to replace `TemplateGame` identifiers, project files, smoke markers, and cache namespaces in one step:
 
-- `res://` 用于只读、随模板发布的内容源。编辑器内允许直接读取该目录。
-- `user://` 用于运行时可写数据，例如 `user://config_cache`、设置文件和存档；不要把需要玩家写回的内容放到 `res://`。
-- 导出后的运行时不能假设 `res://` 对 YAML/schema 仍然表现为普通可遍历目录。若 `source_root_path` 指向 `res://` 且运行环境不是编辑器，模板会先把打包内容同步到 `user://config_cache`，再从缓存加载。
-- 若 `source_root_path` 指向 `user://` 或可直接访问的原生目录，并且所需 `config/`、`schemas/` 文件完整存在，则可以直接从源目录读取，不经过 `res://` 回退缓存。
+```bash
+# Preview planned changes first
+python3 scripts/rename_project.py --name MyGame --display-name "My Game" --slug mygame --dry-run
 
-### 嵌入打包约定
+# Apply rename and remove template-only rename tools
+python3 scripts/rename_project.py --name MyGame --display-name "My Game" --slug mygame --remove-rename-tools
+```
 
-- `config/**/*.yaml`、`config/**/*.yml` 与 `schemas/**/*.json` 会作为嵌入资源打进程序集，保证导出包内仍可提取这些文件。
-- 运行时缓存同步会优先读源文件；当源文件不可直接访问时，再从嵌入资源恢复到 `user://config_cache`。
-- 新增非玩法模板配置时，文件必须继续放在 `config/` 或 `schemas/` 下，并保持生成注册、嵌入资源打包与运行时缓存同步三者一致。
+Optional flags:
+- `--smoke-marker <MARKER>`: Override the smoke log marker (defaults to `<SLUG>_SMOKE_PASS`).
+- `--gitea-ci-runner <label>`: Generate `.gitea/workflows/ci.yml` configured for your self-hosted runner label with pre-baked `.NET 10.0.403` + `Godot 4.8.stable.mono` detection.
 
-### 本地化刷新约定
+After renaming, regenerate the NuGet lockfiles for your renamed projects:
 
-- `TemplateContentCatalog` 会根据当前语言环境选择配置表中的语言条目；当前模板约定使用 `en` 与 `zh-cn`。
-- 语言切换后的 UI 文本刷新依赖语言变化事件和绑定系统，但配置表本身不会因为切换语言而自动重建注册表。
-- 如果新增的非玩法配置内容依赖语言分表或运行时热更新，调用方需要显式触发内容目录刷新，再重新应用对应 UI 或展示层绑定。
+```bash
+python3 scripts/dev.py restore --configuration Release --update-locks
+python3 scripts/dev.py restore --configuration Debug --update-locks
+# Optional, for release exports:
+python3 scripts/dev.py restore --configuration ExportRelease --runtime win-x64 --update-locks
+python3 scripts/dev.py restore --configuration ExportRelease --runtime linux-x64 --update-locks
+```
 
-### 模板边界
+### 2. Run Development & Verification Commands
 
-- 这里记录的是模板层约定：路径、打包、缓存、schema 校验根目录和本地化内容刷新预期。
-- 不要在这套迁移里引入 CoreGrid 的玩法场景、玩法状态机、战斗规则、地图逻辑或其他 gameplay 内容。
+All workflows go through `scripts/dev.py`:
 
-## 框架文档
-https://gewuyou.github.io/GFramework
+| Command | Purpose |
+| :--- | :--- |
+| `python3 scripts/dev.py doctor` | Verify `.NET 10.0.403`, Godot `4.8.stable.mono`, and export templates |
+| `python3 scripts/dev.py bootstrap-tools` | Download and SHA-512-verify Godot `4.8` .NET into the user cache |
+| `python3 scripts/dev.py bootstrap-templates --platform desktop` | Download and verify Godot `4.8` .NET export templates |
+| `python3 scripts/dev.py check` | **Fast prototype check**: file sizes, doctor, Release restore/build/test, Godot import & headless smoke |
+| `python3 scripts/dev.py check --release` | **Release-grade check**: adds localization checks and `ExportRelease` (`win-x64`, `linux-x64`) lockfile checks |
+| `python3 scripts/dev.py check-file-size --report` | Verify Python and `.gdshader` file-size ceilings |
+| `python3 scripts/dev.py check-localization` | Validate `.po` catalogs, key parity, placeholders, and C# references |
+| `python3 scripts/dev.py format-localization` | Sort `.po` catalogs in UTF-16 Ordinal order and sync `game/project.godot` |
+| `python3 scripts/dev.py smoke --capture artifacts/smoke.png` | Run isolated offscreen capture (`xvfb-run` on Linux; pass `--desktop` only when explicitly approved) |
+| `python3 scripts/dev.py run` / `editor` | Launch the game or Godot editor with tracked runtime ownership receipts |
+| `python3 scripts/dev.py export --preset "Linux" --output exports/game.x86_64` | Export a clean release build and reject leaked `.pdb`/`.xml`/internal artifacts |
 
-## 发布流程
+## Documentation
 
-- 仓库版本号通过 `semantic-release` 根据 Conventional Commits 自动计算。
-- `feat` 会触发次版本递增，`fix`、`perf`、`refactor`、`revert` 会触发补丁版本递增，`docs`、`test`、`chore`、`build`、`ci`、`style` 默认不发版。
-- 破坏性变更必须使用 `type(scope)!:` 或 `BREAKING CHANGE:`/`BREAKING CHANGES:` 页脚，否则不会自动递增主版本号。
-- 正式发布需要手动在 Actions 页面运行 `Semantic Release Version and Tag` 工作流，并将 `mode` 设为 `publish`。
-- 若当前没有可发布的提交，工作流会直接跳过，不会创建 tag 或 GitHub Release。
-- 若存在可发布版本，需要通过 `release-approval` environment 审批后，才会创建 tag 并触发 `publish.yml` 导出 Godot 构建。
-- 如需提前预览版本号，可将 `mode` 设为 `preview`；该模式不会创建 tag 或 GitHub Release。
-- 发布依赖仓库 secret `PAT_TOKEN` 和 `release-approval` environment。
+- GFramework documentation: https://gewuyou.github.io/GFramework
+- Contributor and agent rules: [AGENTS.md](AGENTS.md)
 
-## 许可证
+## License
 
-### 源代码
-本项目的源代码根据Apache许可证第2.0版进行许可。
+### Source Code
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
 
-### 游戏资源
-所有游戏资源（包括但不限于美术、音频、字体和文本）
-不受Apache许可证2.0的约束。
-
-除非另有说明，否则所有资源均为©作者所有，未经明确许可不得使用。
+### Game Assets
+Game assets (art, audio, fonts, and media) are not covered by the Apache 2.0 license unless explicitly stated otherwise.

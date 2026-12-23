@@ -1,4 +1,4 @@
-name: Validate Rename Project Scripts
+name: Validate Rename Project Script
 
 on:
   push:
@@ -12,85 +12,100 @@ permissions:
 
 env:
   SMOKE_PROJECT_NAME: RenameSmokeGame
+  SMOKE_PROJECT_SLUG: renamesmokegame
 
 jobs:
-  bash:
-    name: Bash Rename Script
+  ubuntu:
+    name: Rename Smoke (Ubuntu)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Setup .NET 10
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup .NET 10.0.403
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 10.0.403
 
-      - name: Create smoke-test copy
+      - name: Archive HEAD into temporary directory
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/rename-smoke"
           git archive HEAD | tar -x -C "$RUNNER_TEMP/rename-smoke"
 
-      - name: Run bash rename script
+      - name: Run rename_project.py
         working-directory: ${{ runner.temp }}/rename-smoke
-        run: bash rename_project.sh "$SMOKE_PROJECT_NAME" --remove-rename-tools
+        run: >
+          python3 scripts/rename_project.py
+          --name "$SMOKE_PROJECT_NAME"
+          --slug "$SMOKE_PROJECT_SLUG"
+          --remove-rename-tools
 
-      - name: Assert renamed project shape
+      - name: Verify renamed layout and zero residual tokens
         working-directory: ${{ runner.temp }}/rename-smoke
         shell: bash
         run: |
           set -euo pipefail
           test -f "$SMOKE_PROJECT_NAME.sln"
-          test -f "$SMOKE_PROJECT_NAME.csproj"
-          test -d "tests/$SMOKE_PROJECT_NAME.Tests"
-          test -f "tests/$SMOKE_PROJECT_NAME.Tests/$SMOKE_PROJECT_NAME.Tests.csproj"
-          test ! -e "GFramework-Godot-Template.sln"
-          test ! -e "GFramework-Godot-Template.csproj"
-          test ! -e "tests/GFramework-Godot-Template.Tests"
-          test ! -e "rename_project.sh"
-          test ! -e "rename_project.ps1"
-          test ! -e "rename_project.config"
+          test -f "src/$SMOKE_PROJECT_NAME.Core/$SMOKE_PROJECT_NAME.Core.csproj"
+          test -f "game/$SMOKE_PROJECT_NAME.csproj"
+          test -f "tests/$SMOKE_PROJECT_NAME.Core.Tests/$SMOKE_PROJECT_NAME.Core.Tests.csproj"
+
+          test ! -e "TemplateGame.sln"
+          test ! -e "src/TemplateGame.Core"
+          test ! -e "game/TemplateGame.csproj"
+          test ! -e "tests/TemplateGame.Core.Tests"
+          test ! -e "scripts/rename_project.py"
+          test ! -e "scripts/tests/test_rename_project.py"
           test ! -e ".github/workflows/validate-rename-project.yml"
-          if grep -R -n -E 'GFramework-Godot-Template|GFrameworkGodotTemplate|GFramework_Godot_Template\.Tests' . \
-            --exclude-dir=.godot \
+
+          if grep -R -n -E 'TemplateGame|template_game|templategame|TEMPLATE_GAME_SMOKE_PASS' . \
             --exclude-dir=.git \
-            --exclude-dir=.idea \
-            --exclude-dir=.vscode \
-            --exclude-dir=.mono \
+            --exclude-dir=.godot \
             --exclude-dir=bin \
-            --exclude-dir=obj; then
-            echo "Old template names remain after rename"
+            --exclude-dir=obj \
+            --exclude-dir=gframework_game_tools; then
+            echo "Residual template tokens remain after rename"
             exit 1
           fi
 
       - name: Restore renamed solution
         working-directory: ${{ runner.temp }}/rename-smoke
-        run: dotnet restore "$SMOKE_PROJECT_NAME.sln"
+        run: dotnet restore "$SMOKE_PROJECT_NAME.sln" -p:RestoreLockedMode=false
 
       - name: Build renamed solution
         working-directory: ${{ runner.temp }}/rename-smoke
-        run: dotnet build "$SMOKE_PROJECT_NAME.sln" --no-restore
+        run: dotnet build "$SMOKE_PROJECT_NAME.sln" -c Release --no-restore
 
       - name: Test renamed solution
         working-directory: ${{ runner.temp }}/rename-smoke
-        run: dotnet test "$SMOKE_PROJECT_NAME.sln" --no-build
+        run: dotnet test "$SMOKE_PROJECT_NAME.sln" -c Release --no-build
 
-  powershell:
-    name: PowerShell Rename Script
+  windows:
+    name: Rename Smoke (Windows)
     runs-on: windows-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Setup .NET 10
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup .NET 10.0.403
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 10.0.403
 
-      - name: Create smoke-test copy
+      - name: Archive HEAD into temporary directory
         shell: pwsh
         run: |
           $target = Join-Path $env:RUNNER_TEMP "rename-smoke"
@@ -102,59 +117,63 @@ jobs:
           git archive --format=zip --output $archivePath HEAD
           Expand-Archive -LiteralPath $archivePath -DestinationPath $target
 
-      - name: Run PowerShell rename script
+      - name: Run rename_project.py
         working-directory: ${{ runner.temp }}/rename-smoke
         shell: pwsh
-        run: ./rename_project.ps1 "$env:SMOKE_PROJECT_NAME" -RemoveRenameTools
+        run: >
+          python scripts/rename_project.py
+          --name "$env:SMOKE_PROJECT_NAME"
+          --slug "$env:SMOKE_PROJECT_SLUG"
+          --remove-rename-tools
 
-      - name: Assert renamed project shape
+      - name: Verify renamed layout and zero residual tokens
         working-directory: ${{ runner.temp }}/rename-smoke
         shell: pwsh
         run: |
           $requiredPaths = @(
               "$env:SMOKE_PROJECT_NAME.sln",
-              "$env:SMOKE_PROJECT_NAME.csproj",
-              "tests/$env:SMOKE_PROJECT_NAME.Tests",
-              "tests/$env:SMOKE_PROJECT_NAME.Tests/$env:SMOKE_PROJECT_NAME.Tests.csproj"
+              "src/$env:SMOKE_PROJECT_NAME.Core/$env:SMOKE_PROJECT_NAME.Core.csproj",
+              "game/$env:SMOKE_PROJECT_NAME.csproj",
+              "tests/$env:SMOKE_PROJECT_NAME.Core.Tests/$env:SMOKE_PROJECT_NAME.Core.Tests.csproj"
           )
-          foreach ($requiredPath in $requiredPaths) {
-              if (-not (Test-Path -LiteralPath $requiredPath)) {
-                  throw "Missing renamed path: $requiredPath"
+          foreach ($path in $requiredPaths) {
+              if (-not (Test-Path -LiteralPath $path)) {
+                  throw "Missing renamed path: $path"
               }
           }
 
           $forbiddenPaths = @(
-              "GFramework-Godot-Template.sln",
-              "GFramework-Godot-Template.csproj",
-              "tests/GFramework-Godot-Template.Tests",
-              "rename_project.sh",
-              "rename_project.ps1",
-              "rename_project.config",
+              "TemplateGame.sln",
+              "src/TemplateGame.Core",
+              "game/TemplateGame.csproj",
+              "tests/TemplateGame.Core.Tests",
+              "scripts/rename_project.py",
+              "scripts/tests/test_rename_project.py",
               ".github/workflows/validate-rename-project.yml"
           )
-          foreach ($forbiddenPath in $forbiddenPaths) {
-              if (Test-Path -LiteralPath $forbiddenPath) {
-                  throw "Old or cleanup path still exists: $forbiddenPath"
+          foreach ($path in $forbiddenPaths) {
+              if (Test-Path -LiteralPath $path) {
+                  throw "Old or removed path still exists: $path"
               }
           }
 
-          $oldNameMatches = Get-ChildItem -Path . -File -Recurse |
-              Where-Object { $_.FullName -notmatch '[\\/](\.godot|\.git|\.idea|\.vscode|\.mono|bin|obj)[\\/]' } |
-              Select-String -Pattern 'GFramework-Godot-Template', 'GFrameworkGodotTemplate', 'GFramework_Godot_Template\.Tests'
+          $matches = Get-ChildItem -Path . -File -Recurse |
+              Where-Object { $_.FullName -notmatch '[\\/](\.git|\.godot|bin|obj|gframework_game_tools)[\\/]' } |
+              Select-String -CaseSensitive -Pattern 'TemplateGame', 'template_game', 'templategame', 'TEMPLATE_GAME_SMOKE_PASS'
 
-          if ($oldNameMatches) {
-              $oldNameMatches | ForEach-Object { Write-Host $_ }
-              throw "Old template names remain after rename"
+          if ($matches) {
+              $matches | ForEach-Object { Write-Host $_ }
+              throw "Residual template tokens remain after rename"
           }
 
       - name: Restore renamed solution
         working-directory: ${{ runner.temp }}/rename-smoke
-        run: dotnet restore "$env:SMOKE_PROJECT_NAME.sln"
+        run: dotnet restore "$env:SMOKE_PROJECT_NAME.sln" -p:RestoreLockedMode=false
 
       - name: Build renamed solution
         working-directory: ${{ runner.temp }}/rename-smoke
-        run: dotnet build "$env:SMOKE_PROJECT_NAME.sln" --no-restore
+        run: dotnet build "$env:SMOKE_PROJECT_NAME.sln" -c Release --no-restore
 
       - name: Test renamed solution
         working-directory: ${{ runner.temp }}/rename-smoke
-        run: dotnet test "$env:SMOKE_PROJECT_NAME.sln" --no-build
+        run: dotnet test "$env:SMOKE_PROJECT_NAME.sln" -c Release --no-build
