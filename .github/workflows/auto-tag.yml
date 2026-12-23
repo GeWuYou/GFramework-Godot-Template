@@ -1,156 +1,100 @@
-name: Semantic Release Version and Tag
+name: Auto Tag
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      revision:
+        description: Optional 40-char commit SHA on main (defaults to current main HEAD)
+        required: false
+        type: string
+      mode:
+        description: SemVer calculation mode
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - promote_1_0_0
+      dry_run:
+        description: Preview computed tag without creating it
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
-  group: semantic-release-main
+  group: auto-tag-main
   cancel-in-progress: false
 
+permissions:
+  contents: write
+
 jobs:
-  preview:
-    if: >
-      github.ref == 'refs/heads/main'
+  auto-tag:
+    name: Compute and create immutable SemVer tag
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    outputs:
-      published: ${{ steps.semantic_release.outputs.new_release_published }}
-      last_tag: ${{ steps.semantic_release.outputs.last_release_git_tag }}
-      next_version: ${{ steps.semantic_release.outputs.new_release_version }}
-      next_tag: ${{ steps.semantic_release.outputs.new_release_git_tag }}
+    timeout-minutes: 10
     steps:
-      - name: Checkout code
+      - name: Checkout full main history and tags
         uses: actions/checkout@v7
         with:
+          ref: refs/heads/main
           fetch-depth: 0
+          fetch-tags: true
           persist-credentials: false
-          ref: ${{ github.sha }}
 
-      - name: Validate PAT token
-        uses: ./.github/actions/validate-pat
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
         with:
-          pat-token: ${{ secrets.PAT_TOKEN }}
-          repo-api-url: ${{ github.api_url }}/repos/${{ github.repository }}
-          repository: ${{ github.repository }}
-          missing-token-message: PAT_TOKEN is required because semantic-release preview performs a git push --dry-run permission check.
+          python-version: '3.12'
 
-      - name: Semantic release preview
-        id: semantic_release
-        uses: cycjimmy/semantic-release-action@v6
-        with:
-          dry_run: true
-          ci: false
-          extra_plugins: |
-            conventional-changelog-conventionalcommits@9.1.0
+      - name: Lock target main revision
+        id: target
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.PAT_TOKEN }}
-
-      - name: Show preview result
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_SHA: ${{ github.sha }}
+          INPUT_REVISION: ${{ inputs.revision }}
         run: |
-          echo "published=${{ steps.semantic_release.outputs.new_release_published }}"
-          echo "last_tag=${{ steps.semantic_release.outputs.last_release_git_tag }}"
-          echo "next_version=${{ steps.semantic_release.outputs.new_release_version }}"
-          echo "next_tag=${{ steps.semantic_release.outputs.new_release_git_tag }}"
-
-      - name: Write preview summary
-        env:
-          RELEASE_PUBLISHED: ${{ steps.semantic_release.outputs.new_release_published }}
-          RELEASE_NOTES: ${{ steps.semantic_release.outputs.new_release_notes }}
-        run: |
-          {
-            echo "## Semantic Release Preview"
-            echo
-            echo "- Commit: \`${{ github.sha }}\`"
-            echo "- Release needed: \`${{ steps.semantic_release.outputs.new_release_published }}\`"
-            echo "- Last tag: \`${{ steps.semantic_release.outputs.last_release_git_tag }}\`"
-            echo "- Next version: \`${{ steps.semantic_release.outputs.new_release_version }}\`"
-            echo "- Next tag: \`${{ steps.semantic_release.outputs.new_release_git_tag }}\`"
-            echo "- Preview auth: uses \`PAT_TOKEN\` because semantic-release dry-run still performs a remote push permission probe."
-            echo "- Snapshot semantics: this preview is pinned to dispatch SHA \`${{ github.sha }}\`; commits added to \`main\` after the run starts are not included."
-            if [ "${RELEASE_PUBLISHED}" = "true" ] && [ -n "${RELEASE_NOTES}" ]; then
-              echo
-              echo "<details><summary>Preview release notes</summary>"
-              echo
-              printf '%s\n' "${RELEASE_NOTES}"
-              echo
-              echo "</details>"
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            trimmed="${INPUT_REVISION:-}"
+            trimmed="${trimmed#"${trimmed%%[![:space:]]*}"}"
+            trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
+            if [[ -n "$trimmed" ]]; then
+              [[ "$trimmed" =~ ^[0-9a-fA-F]{40}$ ]] || { echo "revision must be a 40-char commit SHA" >&2; exit 2; }
+              rev="${trimmed,,}"
+            else
+              rev="$(git rev-parse HEAD)"
             fi
-            echo
-            echo "If the version looks correct, approve the \`release-approval\` environment to continue."
-          } >> "${GITHUB_STEP_SUMMARY}"
+          else
+            rev="$PUSH_SHA"
+          fi
+          git merge-base --is-ancestor "$rev" HEAD || { echo "Target revision $rev is not an ancestor of refs/heads/main" >&2; exit 2; }
+          echo "revision=$rev" >> "$GITHUB_OUTPUT"
 
-  release:
-    if: >
-      github.ref == 'refs/heads/main' &&
-      needs.preview.result == 'success' &&
-      needs.preview.outputs.published == 'true'
-    needs:
-      - preview
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    environment:
-      name: release-approval
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          ref: ${{ github.sha }}
-
-      - name: Validate PAT token
-        uses: ./.github/actions/validate-pat
-        with:
-          pat-token: ${{ secrets.PAT_TOKEN }}
-          repo-api-url: ${{ github.api_url }}/repos/${{ github.repository }}
-          repository: ${{ github.repository }}
-          missing-token-message: PAT_TOKEN is required because a tag created with GITHUB_TOKEN will not trigger publish.yml.
-
-      - name: Semantic release
-        id: semantic_release
-        uses: cycjimmy/semantic-release-action@v6
-        with:
-          dry_run: false
-          extra_plugins: |
-            conventional-changelog-conventionalcommits@9.1.0
+      - name: Calculate and create immutable tag
+        id: tag
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.PAT_TOKEN }}
-
-      - name: Show release result
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TARGET_REVISION: ${{ steps.target.outputs.revision }}
+          RELEASE_MODE: ${{ inputs.mode || 'auto' }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
         run: |
-          echo "published=${{ steps.semantic_release.outputs.new_release_published }}"
-          echo "preview_last_tag=${{ needs.preview.outputs.last_tag }}"
-          echo "preview_next_version=${{ needs.preview.outputs.next_version }}"
-          echo "preview_next_tag=${{ needs.preview.outputs.next_tag }}"
-          echo "last_tag=${{ steps.semantic_release.outputs.last_release_git_tag }}"
-          echo "next_version=${{ steps.semantic_release.outputs.new_release_version }}"
-          echo "next_tag=${{ steps.semantic_release.outputs.new_release_git_tag }}"
-
-      - name: Write release summary
-        env:
-          RELEASE_PUBLISHED: ${{ steps.semantic_release.outputs.new_release_published }}
-          RELEASE_NOTES: ${{ steps.semantic_release.outputs.new_release_notes }}
-        run: |
-          {
-            echo "## Semantic Release Publish"
-            echo
-            echo "- Commit: \`${{ github.sha }}\`"
-            echo "- Preview last tag: \`${{ needs.preview.outputs.last_tag }}\`"
-            echo "- Preview next version: \`${{ needs.preview.outputs.next_version }}\`"
-            echo "- Preview next tag: \`${{ needs.preview.outputs.next_tag }}\`"
-            echo "- Published: \`${{ steps.semantic_release.outputs.new_release_published }}\`"
-            echo "- Last tag: \`${{ steps.semantic_release.outputs.last_release_git_tag }}\`"
-            echo "- Next version: \`${{ steps.semantic_release.outputs.new_release_version }}\`"
-            echo "- Next tag: \`${{ steps.semantic_release.outputs.new_release_git_tag }}\`"
-            echo "- Snapshot semantics: this publish run still uses dispatch SHA \`${{ github.sha }}\`; commits added to \`main\` after the preview started are excluded."
-            if [ "${RELEASE_PUBLISHED}" = "true" ] && [ -n "${RELEASE_NOTES}" ]; then
-              echo
-              echo "<details><summary>Published release notes</summary>"
-              echo
-              printf '%s\n' "${RELEASE_NOTES}"
-              echo
-              echo "</details>"
-            fi
-          } >> "${GITHUB_STEP_SUMMARY}"
+          set -euo pipefail
+          args=(
+            scripts/auto_tag.py
+            --revision "$TARGET_REVISION"
+            --mode "$RELEASE_MODE"
+            --github-output "$GITHUB_OUTPUT"
+            --summary-file "$GITHUB_STEP_SUMMARY"
+          )
+          if [[ "$DRY_RUN" == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          python3 "${args[@]}"
