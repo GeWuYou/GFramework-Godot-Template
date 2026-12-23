@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "localizationDir": "game/localization",
+  "projectGodot": "game/project.godot",
+  "defaultLocale": "zh_CN",
+  "requireSorted": true,
+  "keyPattern": "^l10n\\.[a-z0-9_]+(?:\\.[a-z0-9_]+)+$",
+  "locales": [
+    {
+      "code": "zh_CN",
+      "pluralForms": "nplurals=1; plural=0;"
+    },
+    {
+      "code": "en",
+      "pluralForms": "nplurals=2; plural=(n != 1);",
+      "disallowHan": true,
+      "allowHanKeys": [
+        "l10n.common.lang_zh"
+      ]
+    }
+  ],
+  "domains": [
+    {
+      "name": "common",
+      "prefixes": [
+        "l10n.common"
+      ]
+    }
+  ]
+}

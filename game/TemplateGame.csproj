@@ -1,0 +1,52 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>TemplateGame</RootNamespace>
+    <AssemblyName>TemplateGame</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../src/TemplateGame.Core/TemplateGame.Core.csproj" />
+    <PackageReference Include="GeWuYou.GFramework.Godot" Version="$(GFrameworkVersion)" />
+    <PackageReference Include="GeWuYou.GFramework.Godot.Vfx" Version="$(GFrameworkVersion)" />
+    <PackageReference Include="GeWuYou.GFramework.Game.Abstractions" Version="$(GFrameworkVersion)" />
+    <PackageReference Include="GeWuYou.GFramework.Core" Version="$(GFrameworkVersion)" />
+    <PackageReference Include="GeWuYou.GFramework.Core.Abstractions" Version="$(GFrameworkVersion)" />
+    <PackageReference Include="GeWuYou.GFramework.Godot.SourceGenerators" Version="$(GFrameworkVersion)"
+                      PrivateAssets="analyzers;build;buildTransitive" ExcludeAssets="build" />
+    <AdditionalFiles Include="project.godot" />
+    <AdditionalFiles Include="default_bus_layout.tres" />
+    <AdditionalFiles Include="localization\**\*.po" />
+    <AdditionalFiles Include="**\*.tscn" />
+  </ItemGroup>
+  <Target Name="GenerateBuildVersionInfo"
+          BeforeTargets="CoreCompile"
+          DependsOnTargets="GenerateAssemblyInfo">
+    <PropertyGroup>
+      <_BuildVersionInfoFile>$(IntermediateOutputPath)BuildVersionInfo.g.cs</_BuildVersionInfoFile>
+      <_EscapedInformationalVersion>$([System.String]::Copy('$(InformationalVersion)').Replace('\', '\\').Replace('"', '\"'))</_EscapedInformationalVersion>
+    </PropertyGroup>
+    <ItemGroup>
+      <_BuildVersionInfoLines Remove="@(_BuildVersionInfoLines)" />
+      <_BuildVersionInfoLines Include="// &lt;auto-generated/&gt;" />
+      <_BuildVersionInfoLines Include="#nullable enable" />
+      <_BuildVersionInfoLines Include="namespace TemplateGame.App%3B" />
+      <_BuildVersionInfoLines Include="internal static class BuildVersionInfo" />
+      <_BuildVersionInfoLines Include="{" />
+      <_BuildVersionInfoLines Include="    internal const string InformationalVersion = &quot;$([MSBuild]::Escape($(_EscapedInformationalVersion)))&quot;%3B" />
+      <_BuildVersionInfoLines Include="}" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_BuildVersionInfoFile)"
+                      Lines="@(_BuildVersionInfoLines)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_BuildVersionInfoFile)" />
+      <FileWrites Include="$(_BuildVersionInfoFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

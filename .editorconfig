@@ -1,4 +1,122 @@
+# TemplateGame root EditorConfig
 root = true
 
 [*]
 charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{sln,bat,cmd,ps1}]
+end_of_line = crlf
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+indent_style = space
+indent_size = 4
+csharp_new_line_before_open_brace = all
+csharp_preserve_single_line_blocks = false
+csharp_preserve_single_line_statements = false
+
+# Meziantou.Analyzer: Enforced error gates (NEVER disable or downgrade)
+# MA0051: Method is too long
+dotnet_diagnostic.MA0051.severity = error
+# MA0056: Do not call overridable members in constructor
+dotnet_diagnostic.MA0056.severity = error
+# MA0015: Specify the parameter name in ArgumentException
+dotnet_diagnostic.MA0015.severity = error
+# MA0025: Implement the functionality instead of throwing NotImplementedException
+dotnet_diagnostic.MA0025.severity = error
+
+# Meziantou.Analyzer: Godot-incompatible rules
+# MA0004: ConfigureAwait(false) breaks Godot's SynchronizationContext
+dotnet_diagnostic.MA0004.severity = none
+# MA0046: EventHandler 2-parameter delegate rule conflicts with Godot [Signal] and Action<> UI callbacks
+dotnet_diagnostic.MA0046.severity = none
+
+# Meziantou.Analyzer: Project structure & DTO conventions
+# MA0048: TemplateGame allows grouping cohesive enums and DTOs in a single domain file
+dotnet_diagnostic.MA0048.severity = none
+# MA0016: JSON config and save DTOs may expose concrete List/Dictionary properties
+dotnet_diagnostic.MA0016.severity = none
+# MA0008: StructLayoutAttribute is unnecessary noise on managed record structs and value snapshots
+dotnet_diagnostic.MA0008.severity = none
+# MA0097: Comparison operators are not required on simple IComparable<T> ID value types
+dotnet_diagnostic.MA0097.severity = none
+
+# Meziantou.Analyzer: String/culture/enum style noise
+# MA0002: Explicit StringComparer on internal lookup dictionaries
+dotnet_diagnostic.MA0002.severity = none
+# MA0006: Prefer == / != readability over string.Equals(..., Ordinal)
+dotnet_diagnostic.MA0006.severity = none
+# MA0011: Explicit IFormatProvider on UI/debug ToString() calls
+dotnet_diagnostic.MA0011.severity = none
+# MA0099: Explicit zero enum literal for [Flags] enums
+dotnet_diagnostic.MA0099.severity = none
+
+# GeWuYou.GFramework.Analyzers: Enforced error gates (NEVER disable or downgrade)
+# GF_Size_001: Single C# file line ceiling (physical lines, matching wc -l)
+dotnet_diagnostic.GF_Size_001.severity = error
+# GF_Size_002: Aggregate handwritten declarations by symbol, including declarations in separate directories
+dotnet_diagnostic.GF_Size_002.severity = error
+gframework_size.max_partial_type_lines = 1500
+gframework_size.max_partial_files = 8
+# GF_Size_003: Mechanical numbered split filenames (*.Part1.cs / *_part2.cs)
+dotnet_diagnostic.GF_Size_003.severity = error
+# GF_Arch_001: Forbidden architectural layer namespace dependencies
+dotnet_diagnostic.GF_Arch_001.severity = error
+# GF_Arch_002: Composition-root boundary (no IArchitecture.Services or DI container outside composition roots)
+dotnet_diagnostic.GF_Arch_002.severity = error
+# GF_Life_001: Uncaptured or inline-dereferenced resource leases
+dotnet_diagnostic.GF_Life_001.severity = error
+# GF_Life_002: Silently discarded event subscription / pause stack handles (explicit `_ =` allowed)
+dotnet_diagnostic.GF_Life_002.severity = error
+# GF_Life_003: ConfigureAwait(false) inside Godot.Node / IAsyncArchitectureHost
+dotnet_diagnostic.GF_Life_003.severity = error
+# GF_Config_001: Invalid gframework_size.* / gframework_arch.* / gframework_godot.* / gframework_reflection.* .editorconfig options
+dotnet_diagnostic.GF_Config_001.severity = error
+# GF_Godot_001: Forbid bare Control.SetAnchorsPreset (use SetAnchorsAndOffsetsPreset)
+dotnet_diagnostic.GF_Godot_001.severity = error
+# GF_Godot_002: Forbid hardcoded input action string literals (use generated InputActions)
+dotnet_diagnostic.GF_Godot_002.severity = error
+# GF_Reflect_001: Forbid runtime reflection, dynamic dispatch, expression compile, and reflection JSON in production code
+dotnet_diagnostic.GF_Reflect_001.severity = error
+
+# Layer-specific ceilings and architecture boundaries (order matters: game/acceptance & game/addons override game)
+[src/**.cs]
+MA0051.maximum_lines_per_method = 80
+MA0051.maximum_statements_per_method = 40
+gframework_size.max_file_lines = 500
+gframework_arch.forbidden_namespaces = Godot.*, GFramework.Godot.*, Microsoft.Extensions.DependencyInjection.*
+gframework_reflection.forbid_reflection = true
+# .NET trimming/AOT reflection & dynamic-code analyzer gates (active via <IsAotCompatible>true</IsAotCompatible>)
+dotnet_diagnostic.IL2026.severity = error
+dotnet_diagnostic.IL3050.severity = error
+dotnet_diagnostic.IL2060.severity = error
+dotnet_diagnostic.IL2070.severity = error
+dotnet_diagnostic.IL2075.severity = error
+
+[game/**.cs]
+MA0051.maximum_lines_per_method = 80
+MA0051.maximum_statements_per_method = 40
+gframework_size.max_file_lines = 500
+gframework_godot.input_action_methods = GetActionKeyLabel
+gframework_reflection.forbid_reflection = true
+
+[tests/**.cs]
+MA0051.maximum_lines_per_method = 120
+MA0051.maximum_statements_per_method = 80
+gframework_size.max_file_lines = 800
+gframework_arch.composition_root = true
+gframework_reflection.forbid_reflection = false
+
+[game/acceptance/**.cs]
+MA0051.maximum_lines_per_method = 120
+MA0051.maximum_statements_per_method = 80
+gframework_size.max_file_lines = 800
+gframework_arch.composition_root = true
+
+[game/addons/**.cs]
+generated_code = true

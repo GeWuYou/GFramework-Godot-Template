@@ -1,0 +1,70 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "l10n.common.app_title"
+msgstr "TemplateGame"
+
+msgid "l10n.common.btn_advance_turn"
+msgstr "Advance Turn"
+
+msgid "l10n.common.btn_back_menu"
+msgstr "Back to Menu"
+
+msgid "l10n.common.btn_close"
+msgstr "Close"
+
+msgid "l10n.common.btn_quit"
+msgstr "Quit"
+
+msgid "l10n.common.btn_save"
+msgstr "Save"
+
+msgid "l10n.common.btn_settings"
+msgstr "Settings"
+
+msgid "l10n.common.btn_start"
+msgstr "Start Game"
+
+msgid "l10n.common.gameplay_heading"
+msgstr "Gameplay Demo"
+
+msgid "l10n.common.gameplay_stats"
+msgstr "Turn: {0}  |  Score: {1}  |  Lives: {2}"
+
+msgid "l10n.common.lang_en"
+msgstr "English"
+
+msgid "l10n.common.lang_zh"
+msgstr "中文"
+
+msgid "l10n.common.settings_language"
+msgstr "Language"
+
+msgid "l10n.common.settings_master_vol"
+msgstr "Master Volume"
+
+msgid "l10n.common.settings_music_vol"
+msgstr "Music Volume"
+
+msgid "l10n.common.settings_mute"
+msgstr "Mute All"
+
+msgid "l10n.common.settings_sfx_vol"
+msgstr "SFX Volume"
+
+msgid "l10n.common.settings_show_fps"
+msgstr "Show FPS Overlay"
+
+msgid "l10n.common.settings_title"
+msgstr "Settings"
+
+msgid "l10n.common.settings_ui_vol"
+msgstr "UI Volume"
+
+msgid "l10n.common.settings_vsync"
+msgstr "VSync"

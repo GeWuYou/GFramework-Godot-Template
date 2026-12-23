@@ -1,58 +1,95 @@
-# CI/CD工作流配置：构建.NET项目
-# 该工作流在push到main/master分支或创建pull request时触发
-name: CI - Build
+name: CI
 
 on:
   push:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  test:
-    name: Build
+  verify:
+    name: Verify (Linux)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
-      # 检出源代码，设置fetch-depth为0以获取完整的git历史
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      # TruffleHog OSS 扫描步骤
-      # 使用 TruffleHog 工具扫描代码库中的敏感信息泄露，如API密钥、密码等
-      # 该步骤会比较基础分支和当前提交之间的差异，检测新增内容中是否包含敏感数据
+
       - name: TruffleHog OSS
+        if: github.event_name != 'workflow_dispatch'
         uses: trufflesecurity/trufflehog@v3.97.0
         with:
-          # 扫描路径，. 表示扫描整个仓库
           path: .
-          # 基础提交哈希，用于与当前提交进行比较
           base: ${{ github.event.before }}
-          # 当前提交哈希，作为扫描的目标版本
           head: ${{ github.sha }}
 
-      - name: Setup .NET 10
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup .NET 10.0.403
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 10.0.403
 
-      # 配置NuGet包缓存以加速后续构建
       - name: Cache NuGet packages
         uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          key: ${{ runner.os }}-templategame-nuget-${{ hashFiles('**/packages*.lock.json', '**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-templategame-nuget-
 
-      # 执行NuGet包恢复操作
-      - name: Restore
-        run: dotnet restore
-      # 恢复.NET本地工具
-      - name: Restore .NET tools
-        run: dotnet tool restore
-      # Godot 项目通常使用 Debug 或 ExportDebug/ExportRelease 配置
-      - name: Build C# Project
-        run: dotnet build --no-restore
+      - name: Run Python tooling tests
+        run: python3 -m unittest discover -s scripts/tests -v
+
+      - name: Check file size ceilings
+        run: python3 scripts/dev.py check-file-size
+
+      - name: Check localization catalogs and references
+        run: python3 scripts/dev.py check-localization
+
+      - name: Restore Release solution
+        run: python3 scripts/dev.py restore --configuration Release
+
+      - name: Build Release solution
+        run: python3 scripts/dev.py build
+
+      - name: Run unit tests
+        run: python3 scripts/dev.py test
+
+      - name: Cache Godot 4.8 .NET editor
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/templategame/tools
+          key: ${{ runner.os }}-templategame-godot-4.8
+
+      - name: Bootstrap Godot 4.8 .NET editor
+        run: python3 scripts/dev.py bootstrap-tools
+
+      - name: Import Godot project
+        run: python3 scripts/dev.py import
+
+      - name: Run headless Godot smoke test
+        run: python3 scripts/dev.py smoke
+
+      - name: Upload verification logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-logs-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: ignore
+          retention-days: 7

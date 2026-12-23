@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "startingLives": 3,
+  "baseTurnScore": 10,
+  "maxBonusScore": 5,
+  "defaultSeed": 4242
+}

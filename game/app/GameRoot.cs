@@ -1,0 +1,348 @@
+using System.Globalization;
+using System.Text;
+using GFramework.Core.Abstractions.Serializer;
+using GFramework.Core.Abstractions.Storage;
+using GFramework.Game.Abstractions.Runtime;
+using GFramework.Gameplay.Common.Commands;
+using GFramework.Godot.Host;
+using GFramework.Godot.Testing;
+using GFramework.Godot.UI;
+using Godot;
+using TemplateGame.Acceptance;
+using TemplateGame.Audio;
+using TemplateGame.Presentation;
+using TemplateGame.Settings;
+using JsonSerializer = GFramework.Game.Serializer.JsonSerializer;
+
+namespace TemplateGame.App;
+
+/// <summary>
+///     Godot 原生根宿主：基于 <see cref="GodotGameHost" /> 托管架构生命周期、音频、设置、调试台、帧率角标与受控验收流程。
+/// </summary>
+public partial class GameRoot : GodotGameHost
+{
+    private GameArchitecture? _architecture;
+    private GameApplication? _application;
+    private GodotFpsOverlay? _fpsOverlay;
+    private GodotDebugConsoleOverlay? _debugConsole;
+
+    /// <summary>主菜单打包场景资源。</summary>
+    [Export]
+    public PackedScene MainMenuScene { get; set; } = null!;
+
+    /// <summary>玩法演示打包场景资源。</summary>
+    [Export]
+    public PackedScene GameplayScene { get; set; } = null!;
+
+    internal GodotAcceptance Acceptance { get; private set; } = null!;
+    internal GodotUiRoot HostUiRoot => UiRoot;
+    internal IStorage Documents { get; private set; } = null!;
+    internal IRuntimeTypeSerializer Serializer { get; private set; } = null!;
+    internal GameAudioService Audio { get; private set; } = null!;
+    internal GameSettingsService Settings { get; private set; } = null!;
+    internal SettingsModal SettingsModal { get; private set; } = null!;
+    internal SceneTransitionOverlay Transition { get; private set; } = null!;
+    internal GameApplication Application => _application ?? throw new InvalidOperationException("Application is not attached.");
+    internal bool IsSmokeMode => Acceptance.IsIsolated;
+
+    /// <summary>配置窗口标题与命令行验收参数，并启动根宿主。</summary>
+    public override void _Ready()
+    {
+        GetWindow().Title = "TemplateGame";
+        if (TryParseLaunch(OS.GetCmdlineUserArgs()) is not { } launch)
+        {
+            GD.PushError("Specify one --capture or --capture-dir flag with a non-empty output path.");
+            GetTree().Quit(2);
+            return;
+        }
+
+        Acceptance = launch;
+        base._Ready();
+    }
+
+    internal static GodotAcceptance? TryParseLaunch(string[] args)
+    {
+        var launch = new GodotAcceptance(args);
+        var captureRequested = false;
+        foreach (var flag in args)
+        {
+            if (flag.StartsWith("--capture=", StringComparison.Ordinal) ||
+                flag.StartsWith("--capture-dir=", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            if (flag is not ("--capture" or "--capture-dir"))
+            {
+                continue;
+            }
+
+            if (captureRequested || string.IsNullOrWhiteSpace(launch.Value(flag)))
+            {
+                return null;
+            }
+
+            captureRequested = true;
+        }
+
+        return launch;
+    }
+
+    internal void AttachApplication(GameApplication application) => _application = application;
+
+    internal void OpenSettingsModal() => SettingsModal.Open();
+    internal void CloseSettingsModal(bool revertDraft = true) => SettingsModal.Close(revertDraft);
+    internal void RequestStartGame() => _ = RequestAction(() => Application.StartGameAsync());
+    internal void RequestReturnMainMenu() => _ = RequestAction(() => Application.ReturnMainMenuAsync());
+
+    /// <inheritdoc />
+    protected override async Task OnHostStartupAsync(IGameDispatcher dispatcher)
+    {
+        if (MainMenuScene is null || GameplayScene is null)
+        {
+            throw new InvalidOperationException("Scene exports MainMenuScene and GameplayScene are required on main.tscn.");
+        }
+
+        Transition = new SceneTransitionOverlay { Name = "SceneTransitionOverlay" };
+        AddChild(Transition);
+
+        var serializer = new JsonSerializer();
+        Serializer = serializer;
+        Documents = Acceptance.CreateStorage(serializer);
+
+        Audio = new GameAudioService { Name = "GameAudioService" };
+        Acceptance.ConfigureAudio(Audio);
+        AddChild(Audio);
+
+        Settings = new GameSettingsService();
+        await Settings.LoadAsync(Documents, serializer, dispatcher, GetWindow(), skipWindowGeometry: IsSmokeMode).ConfigureAwait(true);
+
+        MountSettingsModal();
+        MountFpsOverlay();
+        MountDebugConsole();
+        Settings.SettingsChanged += SyncFpsOverlayVisibility;
+        SyncFpsOverlayVisibility();
+
+        _architecture = new GameArchitecture(this, dispatcher);
+        await _architecture.InitializeAsync().ConfigureAwait(true);
+    }
+
+    /// <inheritdoc />
+    public override void _Notification(int what)
+    {
+        base._Notification(what);
+        if (what == MainLoop.NotificationApplicationFocusOut)
+        {
+            Settings?.SetApplicationFocused(false);
+        }
+        else if (what == MainLoop.NotificationApplicationFocusIn)
+        {
+            Settings?.SetApplicationFocused(true);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnPostStartup()
+    {
+        if (Lifecycle.HasFailed || Lifecycle.IsClosing || !IsSmokeMode)
+        {
+            return;
+        }
+
+        _ = RunAcceptanceAsync();
+    }
+
+    /// <inheritdoc />
+    protected override async Task<bool> ConfirmShutdownAsync()
+    {
+        if (Settings is not null && !Lifecycle.HasFailed)
+        {
+            try
+            {
+                await Settings.FlushAsync().ConfigureAwait(true);
+            }
+            catch (Exception error)
+            {
+                GD.PushError($"Failed to flush settings during shutdown: {error.Message}");
+            }
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnHostShutdownAsync()
+    {
+        try
+        {
+            if (Settings is not null)
+            {
+                Settings.SettingsChanged -= SyncFpsOverlayVisibility;
+                await Settings.CloseAsync().ConfigureAwait(true);
+            }
+        }
+        finally
+        {
+            if (_architecture is not null)
+            {
+                await _architecture.DestroyAsync().ConfigureAwait(true);
+            }
+
+            (Documents as IDisposable)?.Dispose();
+            Audio?.Shutdown();
+            if (GodotObject.IsInstanceValid(Audio))
+            {
+                if (Audio.IsInsideTree())
+                {
+                    Audio.QueueFree();
+                }
+                else
+                {
+                    Audio.Free();
+                }
+            }
+        }
+    }
+
+    private void MountSettingsModal()
+    {
+        var layer = new CanvasLayer
+        {
+            Name = "SettingsModalLayer",
+            Layer = 80,
+            ProcessMode = ProcessModeEnum.Always
+        };
+        AddChild(layer);
+
+        SettingsModal = new SettingsModal { Visible = false };
+        layer.AddChild(SettingsModal);
+        SettingsModal.Configure(Settings, Audio);
+    }
+
+    private void MountFpsOverlay()
+    {
+        _fpsOverlay = new GodotFpsOverlay
+        {
+            Name = "FpsOverlay",
+            Layer = 100,
+            UpdateIntervalSeconds = 0.25,
+            IsOverlayVisible = false
+        };
+        AddChild(_fpsOverlay);
+    }
+
+    private void MountDebugConsole()
+    {
+        if (IsSmokeMode)
+        {
+            return;
+        }
+
+        var registry = CreateSlashCommandRegistry();
+        _debugConsole = new GodotDebugConsoleOverlay();
+        _debugConsole.Configure(new GodotDebugConsoleOptions
+        {
+            Layer = 110,
+            Registry = registry,
+            Labels = new GodotDebugConsoleLabels
+            {
+                Title = "TemplateGame Debug Console (~ / F10)",
+                InputPlaceholder = "Type /help or /turn [delta]...",
+                WelcomeMessage = "Debug console ready. Supported commands: /help, /turn."
+            }
+        });
+        AddChild(_debugConsole);
+    }
+
+    private SlashCommandRegistry CreateSlashCommandRegistry()
+    {
+        var registry = new SlashCommandRegistry();
+        registry.Register(new SlashCommandDefinition(
+            "help",
+            "/help",
+            "List available debug commands.",
+            _ => FormatHelp(registry),
+            maxArguments: 0));
+        registry.Register(new SlashCommandDefinition(
+            "turn",
+            "/turn [delta]",
+            "Advance the active session by delta turns (default 1).",
+            ExecuteTurnCommand,
+            maxArguments: 1));
+        return registry;
+    }
+
+    private SlashCommandResult ExecuteTurnCommand(IReadOnlyList<string> args)
+    {
+        if (_application is null || !_application.Session.IsActive)
+        {
+            return SlashCommandResult.Fail("No active gameplay session.");
+        }
+
+        var delta = 1;
+        if (args.Count == 1 && (!int.TryParse(args[0], CultureInfo.InvariantCulture, out delta) || delta <= 0))
+        {
+            return SlashCommandResult.Fail("Delta must be a positive integer.");
+        }
+
+        var gained = _application.Session.AdvanceTurn(delta);
+        _application.Screen?.RefreshFromSession();
+        return SlashCommandResult.Ok(string.Create(
+            CultureInfo.InvariantCulture,
+            $"Turn={_application.Session.Turn}, Score={_application.Session.Score} (+{gained})"));
+    }
+
+    private static SlashCommandResult FormatHelp(SlashCommandRegistry registry)
+    {
+        var sb = new StringBuilder();
+        foreach (var def in registry.Definitions)
+        {
+            if (sb.Length > 0)
+            {
+                sb.AppendLine();
+            }
+
+            sb.Append(def.Usage).Append(" - ").Append(def.Description);
+        }
+
+        return SlashCommandResult.Ok(sb.ToString());
+    }
+
+    private void SyncFpsOverlayVisibility()
+    {
+        if (_fpsOverlay is not null && GodotObject.IsInstanceValid(_fpsOverlay))
+        {
+            _fpsOverlay.IsOverlayVisible = !IsSmokeMode && Settings.Gameplay.ShowFpsCounter;
+        }
+    }
+
+    private async Task RunAcceptanceAsync()
+    {
+        var code = await GodotAcceptance.RunAsync(Lifecycle, _ =>
+        {
+            if (Acceptance.Has("--smoke"))
+            {
+                return GameSmoke.RunFullSmokeAsync(this);
+            }
+
+            if (Acceptance.Value("--capture-dir") is { } directory)
+            {
+                return GameSmoke.RunCaptureDirAsync(this, directory);
+            }
+
+            if (Acceptance.Value("--capture") is { } path)
+            {
+                return GameSmoke.RunCaptureAsync(this, path);
+            }
+
+            throw new InvalidOperationException("Unsupported acceptance arguments.");
+        }, TimeSpan.FromSeconds(120)).ConfigureAwait(true);
+
+        if (code == 0)
+        {
+            GD.Print("TEMPLATE_GAME_SMOKE_PASS");
+        }
+
+        await RequestQuitAsync().ConfigureAwait(true);
+    }
+}
