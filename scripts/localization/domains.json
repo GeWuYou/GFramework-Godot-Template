@@ -25,6 +25,12 @@
       "prefixes": [
         "l10n.common"
       ]
+    },
+    {
+      "name": "settings",
+      "prefixes": [
+        "l10n.settings"
+      ]
     }
   ]
 }

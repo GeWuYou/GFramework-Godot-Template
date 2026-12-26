@@ -25,6 +25,7 @@ internal static class GameSmoke
         VerifyMainMenuMounted(root);
 
         await VerifySettingsModalAsync(root).ConfigureAwait(true);
+        await SettingsCompatibilitySmoke.VerifyAsync(root).ConfigureAwait(true);
         await VerifyAudioBusesAndCuesAsync(root).ConfigureAwait(true);
         await VerifyLocaleToggleAsync(root).ConfigureAwait(true);
         await VerifyGameplayFlowAsync(root).ConfigureAwait(true);
@@ -79,6 +80,11 @@ internal static class GameSmoke
             throw new InvalidOperationException("SettingsModal must be closed on MainMenu.");
         }
 
+        if (root.PauseMenuModal.IsOpen || root.PauseMenuModal.Visible)
+        {
+            throw new InvalidOperationException("PauseMenuModal must be closed on MainMenu.");
+        }
+
         if (root.FindChild("Title", true, false) is not Label title || string.IsNullOrWhiteSpace(title.Text))
         {
             throw new InvalidOperationException("MainMenu Title label failed to mount.");
@@ -113,7 +119,7 @@ internal static class GameSmoke
         }
 
         var saved = root.Settings.CaptureDraft();
-        root.Settings.SetBusVolumes(masterMuted: true, masterVol: 0f, musicVol: 0f, sfxVol: 0f, uiVol: 0f);
+        root.Settings.SetBusVolumes(masterMuted: true, masterVol: 0f, musicVol: 0f, sfxVol: 0f, uiVol: 0f, ambientVol: 0f);
         await WaitFramesAsync(root, 1).ConfigureAwait(true);
         foreach (var bus in ExpectedAudioBuses)
         {
@@ -124,7 +130,7 @@ internal static class GameSmoke
             }
         }
 
-        root.Settings.SetBusVolumes(saved.MasterMuted, saved.MasterVolume, saved.BgmVolume, saved.SfxVolume, saved.UiVolume);
+        root.Settings.SetBusVolumes(saved.MasterMuted, saved.MasterVolume, saved.BgmVolume, saved.SfxVolume, saved.UiVolume, saved.AmbientVolume);
         await WaitFramesAsync(root, 1).ConfigureAwait(true);
         var masterIdx = AudioServer.GetBusIndex("Master");
         if (AudioServer.IsBusMute(masterIdx) != saved.MasterMuted)
@@ -141,6 +147,18 @@ internal static class GameSmoke
                 stream.Format != AudioStreamWav.FormatEnum.Format16Bits)
             {
                 throw new InvalidOperationException($"Procedural UI cue has invalid PCM16 format: {cue}");
+            }
+        }
+
+        foreach (var channel in Enum.GetValues<AudioPreviewChannel>())
+        {
+            using var stream = GameAudioService.CreatePreviewStream(channel);
+            if (stream.MixRate != GameAudioService.ProceduralSampleRate ||
+                stream.Stereo ||
+                stream.Data.Length == 0 ||
+                stream.Format != AudioStreamWav.FormatEnum.Format16Bits)
+            {
+                throw new InvalidOperationException($"Procedural slider preview cue has invalid PCM16 format: {channel}");
             }
         }
     }
@@ -191,6 +209,29 @@ internal static class GameSmoke
         if (session.Turn != 2 || session.Score <= 0)
         {
             throw new InvalidOperationException($"Expected Turn=2 and Score>0 after 2 advances, got Turn={session.Turn}, Score={session.Score}.");
+        }
+
+        root.OpenPauseMenu();
+        await WaitFramesAsync(root, 1).ConfigureAwait(true);
+        if (!root.PauseMenuModal.IsOpen || !screen.IsPaused)
+        {
+            throw new InvalidOperationException("PauseMenuModal failed to open or freeze GameplayScreen.");
+        }
+
+        root.OpenSettingsModal();
+        await WaitFramesAsync(root, 1).ConfigureAwait(true);
+        root.CloseSettingsModal(revertDraft: true);
+        await WaitFramesAsync(root, 1).ConfigureAwait(true);
+        if (!root.PauseMenuModal.IsOpen || !screen.IsPaused)
+        {
+            throw new InvalidOperationException("Closing SettingsModal from PauseMenuModal must keep gameplay paused.");
+        }
+
+        root.ClosePauseMenu();
+        await WaitFramesAsync(root, 1).ConfigureAwait(true);
+        if (root.PauseMenuModal.IsOpen || screen.IsPaused)
+        {
+            throw new InvalidOperationException("Closing PauseMenuModal failed to resume GameplayScreen.");
         }
     }
 }

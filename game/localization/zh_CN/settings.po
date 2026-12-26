@@ -1,0 +1,214 @@
+msgid ""
+msgstr ""
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "l10n.settings.ambient_vol"
+msgstr "环境音量"
+
+msgid "l10n.settings.auto_pause_focus_loss"
+msgstr "窗口失焦时自动暂停"
+
+msgid "l10n.settings.controls_header"
+msgstr "局内快捷键"
+
+msgid "l10n.settings.controls_press_key"
+msgstr "请按键..."
+
+msgid "l10n.settings.controls_reset"
+msgstr "恢复默认键位"
+
+msgid "l10n.settings.controls_reset_done"
+msgstr "已恢复默认键位草稿，点击保存生效。"
+
+msgid "l10n.settings.diag_export_btn"
+msgstr "导出诊断包"
+
+msgid "l10n.settings.diag_export_desc"
+msgstr "打包脱敏运行环境、性能快照、设置摘要与最近日志（ZIP），便于问题排查。"
+
+msgid "l10n.settings.diag_export_fail"
+msgstr "诊断包导出失败：{0}"
+
+msgid "l10n.settings.diag_export_ok"
+msgstr "已导出诊断包：{0}"
+
+msgid "l10n.settings.diag_export_title"
+msgstr "运行日志与诊断包"
+
+msgid "l10n.settings.diag_open_folder"
+msgstr "打开目录"
+
+msgid "l10n.settings.enable_typewriter"
+msgstr "启用逐字打字机文本效果"
+
+msgid "l10n.settings.fps_cap_value"
+msgstr "{0} FPS"
+
+msgid "l10n.settings.fps_unlimited"
+msgstr "不限制"
+
+msgid "l10n.settings.high_contrast"
+msgstr "高对比度辅助模式"
+
+msgid "l10n.settings.keybind_advance_turn"
+msgstr "推进回合"
+
+msgid "l10n.settings.keybind_quick_mute"
+msgstr "快速静音"
+
+msgid "l10n.settings.keybind_reserved"
+msgstr "该按键为系统保留键，无法分配。"
+
+msgid "l10n.settings.keybind_swapped"
+msgstr "已将「{0}」设为 [{1}]，并与「{2}」([{3}]) 互换。"
+
+msgid "l10n.settings.keybind_toggle_fps"
+msgstr "切换帧率角标"
+
+msgid "l10n.settings.max_fps"
+msgstr "帧率上限"
+
+msgid "l10n.settings.mute_unfocused"
+msgstr "失去焦点时自动静音"
+
+msgid "l10n.settings.pause_confirm_cancel"
+msgstr "取消"
+
+msgid "l10n.settings.pause_confirm_menu_body"
+msgstr "返回主菜单将结束当前对局会话，确认继续吗？"
+
+msgid "l10n.settings.pause_confirm_menu_title"
+msgstr "确认返回主菜单"
+
+msgid "l10n.settings.pause_confirm_restart_body"
+msgstr "重新开始将重置当前对局进度，确认继续吗？"
+
+msgid "l10n.settings.pause_confirm_restart_title"
+msgstr "确认重新开始"
+
+msgid "l10n.settings.pause_confirm_yes"
+msgstr "确认执行"
+
+msgid "l10n.settings.pause_restart"
+msgstr "重新开始"
+
+msgid "l10n.settings.pause_resume"
+msgstr "继续游戏"
+
+msgid "l10n.settings.pause_title"
+msgstr "游戏已暂停"
+
+msgid "l10n.settings.perf_auto_warn"
+msgstr "卡顿或掉帧时自动记录告警"
+
+msgid "l10n.settings.perf_monitoring"
+msgstr "启用低开销性能监控"
+
+msgid "l10n.settings.reduced_flash"
+msgstr "减弱高亮闪烁与受击闪白"
+
+msgid "l10n.settings.reduced_motion"
+msgstr "减少界面动态与补间动画"
+
+msgid "l10n.settings.reset_all"
+msgstr "恢复默认"
+
+msgid "l10n.settings.reset_all_confirm"
+msgstr "再次点击确认"
+
+msgid "l10n.settings.resolution"
+msgstr "窗口分辨率"
+
+msgid "l10n.settings.screen_shake"
+msgstr "屏幕震动强度"
+
+msgid "l10n.settings.section_diagnostics"
+msgstr "性能监控与诊断"
+
+msgid "l10n.settings.section_gameplay_assist"
+msgstr "对局辅助与提醒"
+
+msgid "l10n.settings.section_visual_comfort"
+msgstr "视觉舒适与无障碍"
+
+msgid "l10n.settings.show_damage_numbers"
+msgstr "显示世界空间数值飘字"
+
+msgid "l10n.settings.tab_accessibility"
+msgstr "无障碍"
+
+msgid "l10n.settings.tab_audio"
+msgstr "音频"
+
+msgid "l10n.settings.tab_controls"
+msgstr "快捷键"
+
+msgid "l10n.settings.tab_diagnostics"
+msgstr "诊断"
+
+msgid "l10n.settings.tab_display"
+msgstr "显示"
+
+msgid "l10n.settings.text_size"
+msgstr "文字字号"
+
+msgid "l10n.settings.text_size_extra_large"
+msgstr "超大"
+
+msgid "l10n.settings.text_size_large"
+msgstr "大号"
+
+msgid "l10n.settings.text_size_standard"
+msgstr "标准"
+
+msgid "l10n.settings.tip_auto_pause_focus_loss"
+msgstr "切换至其他应用窗口时自动打开暂停菜单，防止后台错过操作。"
+
+msgid "l10n.settings.tip_high_contrast"
+msgstr "提升关键界面与状态标识的明暗对比度。"
+
+msgid "l10n.settings.tip_mute_unfocused"
+msgstr "当游戏窗口不在前台时自动静音主总线。"
+
+msgid "l10n.settings.tip_perf_monitoring"
+msgstr "以极低开销统计帧率与帧耗时，便于导出排查报告。"
+
+msgid "l10n.settings.tip_reduced_flash"
+msgstr "削弱全屏或局部高光闪烁特效，提升视觉舒适度。"
+
+msgid "l10n.settings.tip_reduced_motion"
+msgstr "关闭非必要弹窗缩放与位移补间，直接显示界面终态。"
+
+msgid "l10n.settings.ui_scale"
+msgstr "界面缩放"
+
+msgid "l10n.settings.unsaved_body"
+msgstr "当前存在尚未保存的设置改动，是否先保存再关闭？"
+
+msgid "l10n.settings.unsaved_discard"
+msgstr "放弃更改"
+
+msgid "l10n.settings.unsaved_keep_editing"
+msgstr "继续编辑"
+
+msgid "l10n.settings.unsaved_save_close"
+msgstr "保存并关闭"
+
+msgid "l10n.settings.unsaved_title"
+msgstr "未保存的设置更改"
+
+msgid "l10n.settings.window_mode"
+msgstr "显示模式"
+
+msgid "l10n.settings.window_mode_borderless"
+msgstr "无边框全屏"
+
+msgid "l10n.settings.window_mode_fullscreen"
+msgstr "独占全屏"
+
+msgid "l10n.settings.window_mode_windowed"
+msgstr "窗口化"

@@ -46,7 +46,7 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
             provider.GetRequiredService<IUiService>(),
             provider.GetRequiredService<ISceneTransitionCoordinator>(),
             host.Transition,
-            () => host.CloseSettingsModal(revertDraft: true)));
+            host.CloseAllOverlays));
     }
 
     private UiRegistry CreateRoutes()
@@ -76,7 +76,8 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
                     app.Session,
                     host.Audio,
                     host.OpenSettingsModal,
-                    host.RequestReturnMainMenu);
+                    host.RequestReturnMainMenu,
+                    host.OpenPauseMenu);
             });
         return new GodotSceneFactory(registry);
     }

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="38" height="20" viewBox="0 0 38 20">
+  <defs>
+    <linearGradient id="trackOn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3F80D1"/>
+      <stop offset="100%" stop-color="#25548F"/>
+    </linearGradient>
+    <linearGradient id="rimOn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C2DEFF"/>
+      <stop offset="100%" stop-color="#69A2E8"/>
+    </linearGradient>
+    <linearGradient id="knobOn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CFDFF5"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.8" y="1" width="36.4" height="18" rx="9" fill="#07090E"/>
+  <rect x="1.8" y="2" width="34.4" height="16" rx="8" fill="url(#trackOn)" stroke="url(#rimOn)" stroke-width="1.5"/>
+  <line x1="10.8" y1="6.8" x2="10.8" y2="13.2" stroke="#E8F3FF" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="27.8" cy="10" r="5.8" fill="url(#knobOn)" stroke="#16355C" stroke-width="1.1"/>
+  <circle cx="27.8" cy="10" r="2.0" fill="#3B7FD4"/>
+</svg>

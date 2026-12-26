@@ -1,0 +1,214 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "l10n.settings.ambient_vol"
+msgstr "Ambient Volume"
+
+msgid "l10n.settings.auto_pause_focus_loss"
+msgstr "Auto-Pause on Focus Loss"
+
+msgid "l10n.settings.controls_header"
+msgstr "Gameplay Keybinds"
+
+msgid "l10n.settings.controls_press_key"
+msgstr "Press any key..."
+
+msgid "l10n.settings.controls_reset"
+msgstr "Reset Keybinds"
+
+msgid "l10n.settings.controls_reset_done"
+msgstr "Keybind defaults staged. Click Save to apply."
+
+msgid "l10n.settings.diag_export_btn"
+msgstr "Export Diagnostic Bundle"
+
+msgid "l10n.settings.diag_export_desc"
+msgstr "Packages sanitized runtime environment, performance snapshot, settings summary, and recent logs (ZIP)."
+
+msgid "l10n.settings.diag_export_fail"
+msgstr "Diagnostic export failed: {0}"
+
+msgid "l10n.settings.diag_export_ok"
+msgstr "Exported bundle: {0}"
+
+msgid "l10n.settings.diag_export_title"
+msgstr "Logs & Diagnostic Bundle"
+
+msgid "l10n.settings.diag_open_folder"
+msgstr "Open Folder"
+
+msgid "l10n.settings.enable_typewriter"
+msgstr "Enable Typewriter Text Reveal"
+
+msgid "l10n.settings.fps_cap_value"
+msgstr "{0} FPS"
+
+msgid "l10n.settings.fps_unlimited"
+msgstr "Unlimited"
+
+msgid "l10n.settings.high_contrast"
+msgstr "High Contrast Mode"
+
+msgid "l10n.settings.keybind_advance_turn"
+msgstr "Advance Turn"
+
+msgid "l10n.settings.keybind_quick_mute"
+msgstr "Quick Mute"
+
+msgid "l10n.settings.keybind_reserved"
+msgstr "That key is reserved by the system and cannot be assigned."
+
+msgid "l10n.settings.keybind_swapped"
+msgstr "Bound \"{0}\" to [{1}]; swapped \"{2}\" to [{3}]."
+
+msgid "l10n.settings.keybind_toggle_fps"
+msgstr "Toggle FPS Overlay"
+
+msgid "l10n.settings.max_fps"
+msgstr "Frame Rate Limit"
+
+msgid "l10n.settings.mute_unfocused"
+msgstr "Mute When Unfocused"
+
+msgid "l10n.settings.pause_confirm_cancel"
+msgstr "Cancel"
+
+msgid "l10n.settings.pause_confirm_menu_body"
+msgstr "Returning to the main menu will end the current session. Continue?"
+
+msgid "l10n.settings.pause_confirm_menu_title"
+msgstr "Return to Main Menu?"
+
+msgid "l10n.settings.pause_confirm_restart_body"
+msgstr "Restarting will reset current session progress. Continue?"
+
+msgid "l10n.settings.pause_confirm_restart_title"
+msgstr "Restart Session?"
+
+msgid "l10n.settings.pause_confirm_yes"
+msgstr "Confirm"
+
+msgid "l10n.settings.pause_restart"
+msgstr "Restart"
+
+msgid "l10n.settings.pause_resume"
+msgstr "Resume"
+
+msgid "l10n.settings.pause_title"
+msgstr "Paused"
+
+msgid "l10n.settings.perf_auto_warn"
+msgstr "Auto-Log Performance Warnings"
+
+msgid "l10n.settings.perf_monitoring"
+msgstr "Enable Low-Overhead Performance Monitor"
+
+msgid "l10n.settings.reduced_flash"
+msgstr "Reduced Flash Effects"
+
+msgid "l10n.settings.reduced_motion"
+msgstr "Reduced UI Motion"
+
+msgid "l10n.settings.reset_all"
+msgstr "Reset Defaults"
+
+msgid "l10n.settings.reset_all_confirm"
+msgstr "Click Again to Confirm"
+
+msgid "l10n.settings.resolution"
+msgstr "Window Resolution"
+
+msgid "l10n.settings.screen_shake"
+msgstr "Screen Shake Intensity"
+
+msgid "l10n.settings.section_diagnostics"
+msgstr "Performance Monitoring & Diagnostics"
+
+msgid "l10n.settings.section_gameplay_assist"
+msgstr "Gameplay Assistance"
+
+msgid "l10n.settings.section_visual_comfort"
+msgstr "Visual Comfort & Accessibility"
+
+msgid "l10n.settings.show_damage_numbers"
+msgstr "Show Floating Damage Numbers"
+
+msgid "l10n.settings.tab_accessibility"
+msgstr "Accessibility"
+
+msgid "l10n.settings.tab_audio"
+msgstr "Audio"
+
+msgid "l10n.settings.tab_controls"
+msgstr "Controls"
+
+msgid "l10n.settings.tab_diagnostics"
+msgstr "Diagnostics"
+
+msgid "l10n.settings.tab_display"
+msgstr "Display"
+
+msgid "l10n.settings.text_size"
+msgstr "Text Size"
+
+msgid "l10n.settings.text_size_extra_large"
+msgstr "Extra Large"
+
+msgid "l10n.settings.text_size_large"
+msgstr "Large"
+
+msgid "l10n.settings.text_size_standard"
+msgstr "Standard"
+
+msgid "l10n.settings.tip_auto_pause_focus_loss"
+msgstr "Automatically opens the pause menu when the window loses focus during gameplay."
+
+msgid "l10n.settings.tip_high_contrast"
+msgstr "Increases contrast on key interface controls and status indicators."
+
+msgid "l10n.settings.tip_mute_unfocused"
+msgstr "Automatically mutes master audio while the game window is unfocused."
+
+msgid "l10n.settings.tip_perf_monitoring"
+msgstr "Collects lightweight frame timing metrics for troubleshooting bundles."
+
+msgid "l10n.settings.tip_reduced_flash"
+msgstr "Softens bright flashes and impact strobes for visual comfort."
+
+msgid "l10n.settings.tip_reduced_motion"
+msgstr "Disables non-essential UI scale and slide tweens."
+
+msgid "l10n.settings.ui_scale"
+msgstr "UI Scale"
+
+msgid "l10n.settings.unsaved_body"
+msgstr "You have unsaved settings changes. Save before closing?"
+
+msgid "l10n.settings.unsaved_discard"
+msgstr "Discard"
+
+msgid "l10n.settings.unsaved_keep_editing"
+msgstr "Keep Editing"
+
+msgid "l10n.settings.unsaved_save_close"
+msgstr "Save & Close"
+
+msgid "l10n.settings.unsaved_title"
+msgstr "Unsaved Changes"
+
+msgid "l10n.settings.window_mode"
+msgstr "Display Mode"
+
+msgid "l10n.settings.window_mode_borderless"
+msgstr "Borderless Fullscreen"
+
+msgid "l10n.settings.window_mode_fullscreen"
+msgstr "Exclusive Fullscreen"
+
+msgid "l10n.settings.window_mode_windowed"
+msgstr "Windowed"

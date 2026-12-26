@@ -47,6 +47,18 @@ cancel_action={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"keycode":4194305)]
 }
+advance_turn={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":32)]
+}
+quick_mute={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":77)]
+}
+toggle_fps={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":4194334)]
+}
 
 [rendering]
 
@@ -57,4 +69,4 @@ environment/defaults/default_clear_color=Color(0.06, 0.07, 0.1, 1)
 [internationalization]
 
 locale/fallback="zh_CN"
-locale/translations=PackedStringArray("res://localization/en/common.po", "res://localization/zh_CN/common.po")
+locale/translations=PackedStringArray("res://localization/en/common.po", "res://localization/en/settings.po", "res://localization/zh_CN/common.po", "res://localization/zh_CN/settings.po")

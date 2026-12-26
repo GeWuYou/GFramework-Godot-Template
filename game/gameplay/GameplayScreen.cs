@@ -1,5 +1,6 @@
 using GFramework.Godot.Audio;
 using GFramework.Godot.Generated;
+using GFramework.Godot.Input;
 using Godot;
 using TemplateGame.Audio;
 using TemplateGame.Core.Session;
@@ -8,7 +9,8 @@ using TemplateGame.Localization;
 namespace TemplateGame.Gameplay;
 
 /// <summary>
-///     最小可玩演示场景：绑定核心 <see cref="GameSession" />，展示回合/分数/生命与事件流，支持推进回合、打开设置与返回主菜单。
+///     最小可玩演示场景：绑定核心 <see cref="GameSession" />，展示回合/分数/生命与事件流，
+///     支持按键推进回合、ESC 局内暂停冻结、打开系统设置与返回主菜单。
 /// </summary>
 public partial class GameplayScreen : Control
 {
@@ -19,7 +21,9 @@ public partial class GameplayScreen : Control
     private GameAudioService? _audio;
     private Action? _onOpenSettings;
     private Action? _onReturnMenu;
+    private Action? _onOpenPauseMenu;
     private bool _built;
+    private bool _isPaused;
 
     private Label _headingLabel = null!;
     private Label _statsLabel = null!;
@@ -28,16 +32,22 @@ public partial class GameplayScreen : Control
     private Button _settingsButton = null!;
     private Button _returnMenuButton = null!;
 
+    /// <summary>获取当前玩法场景是否因暂停菜单或设置模态处于冻结状态。</summary>
+    public bool IsPaused => _isPaused;
+
     internal void Configure(
         GameSession session,
         GameAudioService audio,
         Action onOpenSettings,
-        Action onReturnMenu)
+        Action onReturnMenu,
+        Action? onOpenPauseMenu = null)
     {
         _session = session;
         _audio = audio;
         _onOpenSettings = onOpenSettings;
         _onReturnMenu = onReturnMenu;
+        _onOpenPauseMenu = onOpenPauseMenu;
+        _isPaused = false;
         _recentEvents.Clear();
 
         GameText.LocaleChanged -= RefreshLocalizedTexts;
@@ -48,6 +58,7 @@ public partial class GameplayScreen : Control
             BuildUi();
         }
 
+        SyncPauseControls();
         RefreshFromSession();
         RefreshLocalizedTexts();
         GodotUiAudioBinder.AttachTree(this, _audio);
@@ -74,12 +85,40 @@ public partial class GameplayScreen : Control
     /// <inheritdoc />
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is InputEventKey { Pressed: true, Echo: false } key &&
-            key.IsActionPressed(InputActions.PauseMenu))
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
         {
-            _onOpenSettings?.Invoke();
+            return;
+        }
+
+        if (key.IsActionPressed(InputActions.PauseMenu))
+        {
+            (_onOpenPauseMenu ?? _onOpenSettings)?.Invoke();
+            GetViewport()?.SetInputAsHandled();
+            return;
+        }
+
+        if (_isPaused || GodotImeKeyHelper.IsTextInputOrImeActive(GetViewport()))
+        {
+            return;
+        }
+
+        if (key.IsActionPressed(InputActions.AdvanceTurn))
+        {
+            OnAdvanceTurnPressed();
             GetViewport()?.SetInputAsHandled();
         }
+    }
+
+    /// <summary>由根宿主在打开或关闭局内暂停/设置浮层时同步冻结或恢复玩法交互。</summary>
+    public void SetPaused(bool paused)
+    {
+        if (_isPaused == paused)
+        {
+            return;
+        }
+
+        _isPaused = paused;
+        SyncPauseControls();
     }
 
     /// <summary>从当前对局会话拉取最新数值与事件并刷新界面展示。</summary>
@@ -116,31 +155,51 @@ public partial class GameplayScreen : Control
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(center);
 
-        var card = new PanelContainer { Name = "GameplayCard", CustomMinimumSize = new Vector2(640f, 0f) };
+        var card = new PanelContainer
+        {
+            Name = "GameplayCard",
+            ThemeTypeVariation = "PanelElevated",
+            CustomMinimumSize = new Vector2(640f, 0f)
+        };
         center.AddChild(card);
 
         var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         column.AddThemeConstantOverride("separation", 14);
         card.AddChild(column);
 
-        _headingLabel = new Label { Name = "GameplayHeading", HorizontalAlignment = HorizontalAlignment.Center };
-        _headingLabel.AddThemeFontSizeOverride("font_size", 28);
+        _headingLabel = new Label
+        {
+            Name = "GameplayHeading",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            ThemeTypeVariation = "TitleLabel"
+        };
         column.AddChild(_headingLabel);
 
-        _statsLabel = new Label { Name = "GameplayStatsLabel", HorizontalAlignment = HorizontalAlignment.Center };
-        _statsLabel.AddThemeFontSizeOverride("font_size", 18);
+        _statsLabel = new Label
+        {
+            Name = "GameplayStatsLabel",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            ThemeTypeVariation = "SectionLabel"
+        };
         column.AddChild(_statsLabel);
         column.AddChild(new HSeparator());
+
+        var eventsPanel = new PanelContainer
+        {
+            Name = "RecentEventsPanel",
+            ThemeTypeVariation = "PanelRecessed",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill
+        };
+        column.AddChild(eventsPanel);
 
         _eventsLabel = new Label
         {
             Name = "RecentEventsLabel",
+            ThemeTypeVariation = "MutedLabel",
             CustomMinimumSize = new Vector2(0f, 160f),
             AutowrapMode = TextServer.AutowrapMode.WordSmart
         };
-        _eventsLabel.AddThemeFontSizeOverride("font_size", 14);
-        _eventsLabel.AddThemeColorOverride("font_color", new Color(0.75f, 0.82f, 0.92f, 0.95f));
-        column.AddChild(_eventsLabel);
+        eventsPanel.AddChild(_eventsLabel);
         column.AddChild(new HSeparator());
 
         BuildActionsRow(column);
@@ -152,29 +211,42 @@ public partial class GameplayScreen : Control
         row.AddThemeConstantOverride("separation", 12);
         parent.AddChild(row);
 
-        _advanceTurnButton = CreateActionButton("AdvanceTurnButton", OnAdvanceTurnPressed);
-        _settingsButton = CreateActionButton("SettingsButton", () => _onOpenSettings?.Invoke());
-        _returnMenuButton = CreateActionButton("ReturnMenuButton", () => _onReturnMenu?.Invoke());
+        _advanceTurnButton = CreateActionButton("AdvanceTurnButton", "PrimaryButton", OnAdvanceTurnPressed);
+        _settingsButton = CreateActionButton("SettingsButton", "SecondaryButton", () => _onOpenSettings?.Invoke());
+        _returnMenuButton = CreateActionButton("ReturnMenuButton", "SecondaryButton", () => _onReturnMenu?.Invoke());
 
         row.AddChild(_advanceTurnButton);
         row.AddChild(_settingsButton);
         row.AddChild(_returnMenuButton);
     }
 
-    private static Button CreateActionButton(string name, Action onPressed)
+    private static Button CreateActionButton(string name, string variation, Action onPressed)
     {
         var button = new Button
         {
             Name = name,
+            ThemeTypeVariation = variation,
             CustomMinimumSize = new Vector2(150f, 42f)
         };
         button.Pressed += onPressed;
         return button;
     }
 
+    private void SyncPauseControls()
+    {
+        if (!_built)
+        {
+            return;
+        }
+
+        _advanceTurnButton.Disabled = _isPaused;
+        _settingsButton.Disabled = _isPaused;
+        _returnMenuButton.Disabled = _isPaused;
+    }
+
     private void OnAdvanceTurnPressed()
     {
-        if (_session is null || !_session.IsActive)
+        if (_isPaused || _session is null || !_session.IsActive)
         {
             return;
         }

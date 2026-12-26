@@ -1,6 +1,7 @@
-using System.Globalization;
+using GFramework.Game.Setting;
 using GFramework.Godot.Audio;
 using GFramework.Godot.Generated;
+using GFramework.Godot.UI;
 using Godot;
 using TemplateGame.Audio;
 using TemplateGame.Localization;
@@ -8,225 +9,402 @@ using TemplateGame.Localization;
 namespace TemplateGame.Settings;
 
 /// <summary>
-///     全屏居中系统设置弹窗：提供音频滑块、静音/垂直同步/帧率角标开关、实时语言切换与保存/回滚闭环。
+///     可扩展分类标签式系统设置弹窗：托管标准分类页（显示/音频/无障碍/按键/诊断）与派生游戏自定义页签，
+///     基于 <see cref="SettingsDraftController{TDraft}" /> 提供实时预览、脏态高亮、三态未保存确认守卫与 4 秒恢复默认二次确认。
 /// </summary>
 internal sealed partial class SettingsModal : Control
 {
-    private readonly record struct VolumeRow(Label Title, HSlider Slider, Label Value);
+    private static readonly Vector2 IdealCardSize = new(740f, 596f);
+    private const float ViewportMargin = 48f;
+    private const float ResetConfirmWindowSeconds = 4.0f;
+
+    private readonly List<IGameSettingsSection> _sections = [];
+    private readonly List<Button> _tabButtons = [];
+    private readonly List<Control> _tabPages = [];
+    private readonly SettingsDraftController<SettingsDraftSnapshot> _draftController = new(
+        SettingsDraftEqualityComparer.Instance,
+        static snapshot => snapshot.DeepCopy());
 
     private GameSettingsService _settings = null!;
     private GameAudioService _audio = null!;
-    private SettingsModalDraft _initialDraft = new();
-    private SettingsModalDraft _draft = new();
+    private SettingsControlsSection? _controlsSection;
+    private SettingsDiagnosticsSection? _diagnosticsSection;
+    private Viewport? _viewport;
+    private PanelContainer _card = null!;
+    private Label _titleLabel = null!;
+    private HBoxContainer _tabBarRow = null!;
+    private PanelContainer _tabBodyPanel = null!;
+    private Button _resetAllButton = null!;
+    private Button _closeButton = null!;
+    private Button _applyButton = null!;
+    private SettingsUnsavedGuard _unsavedGuard = null!;
+
     private bool _built;
     private bool _syncing;
-
-    private Label _titleLabel = null!;
-    private Label _languageLabel = null!;
-    private VolumeRow _masterRow;
-    private VolumeRow _musicRow;
-    private VolumeRow _sfxRow;
-    private VolumeRow _uiRow;
-    private CheckBox _muteCheck = null!;
-    private CheckBox _vsyncCheck = null!;
-    private CheckBox _showFpsCheck = null!;
-    private Button _languageButton = null!;
-    private Button _saveButton = null!;
-    private Button _closeButton = null!;
+    private int _activeTab;
+    private bool _confirmResetPending;
+    private float _confirmResetRemaining;
 
     internal SettingsModal() => Visible = false;
 
     internal bool IsOpen => Visible;
+    internal bool IsListeningForKeybind => _controlsSection?.IsListening == true;
+    internal bool HasUnsavedChanges => _draftController.HasActiveDraft && _draftController.IsDirty;
+    internal int TabCount => _sections.Count;
+    internal PanelContainer CardForTest => _card;
+    internal Button ApplyButtonForTest => _applyButton;
+    internal SettingsUnsavedGuard UnsavedGuardForTest => _unsavedGuard;
 
-    internal void Configure(GameSettingsService settings, GameAudioService audio)
+    internal event Action? Opened;
+    internal event Action? Closed;
+
+    internal void Configure(
+        GameSettingsService settings,
+        GameAudioService audio,
+        SettingsDiagnosticsActions? diagnosticsActions = null,
+        IEnumerable<IGameSettingsSection>? customSections = null)
     {
         _settings = settings;
         _audio = audio;
         GameText.LocaleChanged -= RefreshLocalizedTexts;
         GameText.LocaleChanged += RefreshLocalizedTexts;
-        if (!_built) { BuildUi(); }
+
+        if (!_built)
+        {
+            RegisterDefaultSections(customSections);
+            BuildUi();
+        }
+
+        _diagnosticsSection?.SetActions(diagnosticsActions);
         RefreshLocalizedTexts();
         GodotUiAudioBinder.MarkCustomClick(_closeButton);
         GodotUiAudioBinder.AttachTree(this, _audio);
     }
 
+    /// <inheritdoc />
+    public override void _Process(double delta)
+    {
+        if (!_confirmResetPending)
+        {
+            return;
+        }
+
+        _confirmResetRemaining -= (float)delta;
+        if (_confirmResetRemaining <= 0f)
+        {
+            ResetConfirmAllState();
+        }
+    }
+
+    /// <inheritdoc />
     public override void _ExitTree()
     {
         GameText.LocaleChanged -= RefreshLocalizedTexts;
+        Resized -= ClampCardToViewport;
+        if (_viewport is not null && IsInstanceValid(_viewport))
+        {
+            _viewport.SizeChanged -= ClampCardToViewport;
+        }
+
         base._ExitTree();
     }
 
+    /// <summary>打开系统设置弹窗并开启新的草稿事务。</summary>
     internal void Open()
     {
-        if (!_built) { BuildUi(); }
-        _initialDraft = _settings.CaptureDraft();
-        _draft = _initialDraft.Clone();
-        SyncControlsFromDraft();
+        if (!_built)
+        {
+            RegisterDefaultSections(customSections: null);
+            BuildUi();
+        }
+
+        _draftController.BeginEdit(_settings.CaptureDraft());
+        SyncSectionsFromCurrentDraft();
+        ResetConfirmAllState();
+        SelectTab(0);
         RefreshLocalizedTexts();
-        Visible = true;
-        MoveToFront();
+        UpdateApplyButtonState();
+
+        if (!Visible)
+        {
+            Visible = true;
+            MoveToFront();
+            ClampCardToViewport();
+            _ = GodotUiMotion.AnimatePopup(_card);
+            Opened?.Invoke();
+        }
     }
 
+    /// <summary>立即关闭系统设置弹窗（程序化调用跳过未保存确认弹窗并按需回滚实时预览）。</summary>
     internal void Close(bool revertDraft = true)
     {
-        if (!Visible) { return; }
-        if (revertDraft)
+        if (!Visible)
         {
-            _settings.PreviewAudio(_initialDraft.MasterMuted, _initialDraft.MasterVolume,
-                _initialDraft.BgmVolume, _initialDraft.SfxVolume, _initialDraft.UiVolume);
-            GameText.SetLocale(_initialDraft.Language);
+            return;
+        }
+
+        CancelAllSectionTransients();
+        ResetConfirmAllState();
+        _unsavedGuard?.Dismiss();
+        if (revertDraft && _draftController.HasActiveDraft)
+        {
+            _ = _draftController.CancelAsync(RevertLivePreviewAsync);
         }
 
         Visible = false;
+        Closed?.Invoke();
     }
 
+    /// <summary>切换到指定索引的分类页签。</summary>
+    internal void SelectTab(int index)
+    {
+        if (_tabPages.Count == 0)
+        {
+            return;
+        }
+
+        CancelAllSectionTransients();
+        ResetConfirmAllState();
+        _activeTab = Math.Clamp(index, 0, _tabPages.Count - 1);
+        for (var i = 0; i < _tabPages.Count; i++)
+        {
+            _tabPages[i].Visible = i == _activeTab;
+            _tabButtons[i].ButtonPressed = i == _activeTab;
+        }
+    }
+
+    /// <inheritdoc />
     public override void _Input(InputEvent @event)
     {
-        if (!Visible || @event is not InputEventKey { Pressed: true, Echo: false } key) { return; }
+        if (!Visible)
+        {
+            return;
+        }
+
+        if (_controlsSection is { IsListening: true } && _controlsSection.TryHandleCaptureInput(@event))
+        {
+            GetViewport()?.SetInputAsHandled();
+            return;
+        }
+
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+        {
+            return;
+        }
+
         if (key.IsActionPressed(InputActions.CancelAction) || key.IsActionPressed(InputActions.PauseMenu))
         {
-            _audio.Play(UiCue.Back);
-            Close(revertDraft: true);
+            HandleCancelRequested();
             GetViewport()?.SetInputAsHandled();
         }
     }
 
-    private void BuildUi()
+    private void RegisterDefaultSections(IEnumerable<IGameSettingsSection>? customSections)
     {
-        _built = true;
-        Name = "SettingsModal";
-        MouseFilter = MouseFilterEnum.Stop;
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _sections.Clear();
+        _controlsSection = new SettingsControlsSection(_settings, cue => _audio.Play(cue));
+        _diagnosticsSection = new SettingsDiagnosticsSection();
 
-        var dimmer = new ColorRect { Name = "SettingsDimmer", Color = new Color(0.02f, 0.03f, 0.05f, 0.78f), MouseFilter = MouseFilterEnum.Stop };
-        dimmer.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(dimmer);
+        _sections.Add(new SettingsDisplaySection(OnPreviewLocale));
+        _sections.Add(new SettingsAudioSection(OnPreviewAudio, channel => _audio.PlaySliderPreview(channel)));
+        _sections.Add(new SettingsAccessibilitySection());
+        _sections.Add(_controlsSection);
+        _sections.Add(_diagnosticsSection);
 
-        var center = new CenterContainer { Name = "SettingsCenter", MouseFilter = MouseFilterEnum.Ignore };
-        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(center);
-
-        var card = new PanelContainer { Name = "SettingsCard", CustomMinimumSize = new Vector2(560f, 0f) };
-        center.AddChild(card);
-
-        var root = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        root.AddThemeConstantOverride("separation", 12);
-        card.AddChild(root);
-
-        _titleLabel = new Label
+        if (customSections is not null)
         {
-            Name = "SettingsTitle",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            ThemeTypeVariation = "TitleLabel"
-        };
-        root.AddChild(_titleLabel);
-        root.AddChild(new HSeparator());
-        BuildAudioSection(root);
-        root.AddChild(new HSeparator());
-        BuildDisplaySection(root);
-        root.AddChild(new HSeparator());
-        BuildFooter(root);
+            _sections.AddRange(customSections);
+        }
+
+        _sections.Sort(static (a, b) => a.Order.CompareTo(b.Order));
     }
 
-    private void BuildAudioSection(VBoxContainer parent)
+    private void OnSectionDirty()
     {
-        _masterRow = AddSliderRow(parent, "MasterSlider", v => { _draft.MasterVolume = v; PreviewAudioDraft(); });
-        _musicRow = AddSliderRow(parent, "MusicSlider", v => { _draft.BgmVolume = v; PreviewAudioDraft(); });
-        _sfxRow = AddSliderRow(parent, "SfxSlider", v => { _draft.SfxVolume = v; PreviewAudioDraft(); });
-        _uiRow = AddSliderRow(parent, "UiSlider", v => { _draft.UiVolume = v; PreviewAudioDraft(); });
-        _muteCheck = CreateCheckBox(parent, "MuteCheckBox", pressed => { _draft.MasterMuted = pressed; PreviewAudioDraft(); });
-    }
-
-    private void BuildDisplaySection(VBoxContainer parent)
-    {
-        _vsyncCheck = CreateCheckBox(parent, "VSyncCheckBox", pressed => _draft.VSync = pressed);
-        _showFpsCheck = CreateCheckBox(parent, "ShowFpsCheckBox", pressed => _draft.ShowFpsCounter = pressed);
-
-        var langRow = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        langRow.AddThemeConstantOverride("separation", 12);
-        parent.AddChild(langRow);
-
-        _languageLabel = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
-        _languageButton = new Button { Name = "LanguageToggleButton", CustomMinimumSize = new Vector2(140f, 36f) };
-        _languageButton.Pressed += OnToggleLanguagePressed;
-        langRow.AddChild(_languageLabel);
-        langRow.AddChild(_languageButton);
-    }
-
-    private void BuildFooter(VBoxContainer parent)
-    {
-        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
-        row.AddThemeConstantOverride("separation", 12);
-        parent.AddChild(row);
-
-        _closeButton = new Button { Name = "SettingsCloseButton", CustomMinimumSize = new Vector2(120f, 38f) };
-        _closeButton.Pressed += () => { _audio.Play(UiCue.Back); Close(revertDraft: true); };
-        _saveButton = new Button { Name = "SettingsSaveButton", CustomMinimumSize = new Vector2(120f, 38f) };
-        _saveButton.Pressed += OnSavePressed;
-        row.AddChild(_closeButton);
-        row.AddChild(_saveButton);
-    }
-
-    private CheckBox CreateCheckBox(VBoxContainer parent, string name, Action<bool> onChanged)
-    {
-        var check = new CheckBox { Name = name };
-        check.Toggled += pressed => { if (!_syncing) { onChanged(pressed); } };
-        parent.AddChild(check);
-        return check;
-    }
-
-    private VolumeRow AddSliderRow(VBoxContainer parent, string name, Action<float> onChanged)
-    {
-        var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        row.AddThemeConstantOverride("separation", 12);
-        parent.AddChild(row);
-
-        var title = new Label { CustomMinimumSize = new Vector2(140f, 0f), VerticalAlignment = VerticalAlignment.Center };
-        var slider = new HSlider { Name = name, MinValue = 0, MaxValue = 100, Step = 1, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        var valueLabel = new Label { CustomMinimumSize = new Vector2(52f, 0f), HorizontalAlignment = HorizontalAlignment.Right };
-        slider.ValueChanged += raw =>
+        if (_syncing || !_draftController.HasActiveDraft)
         {
-            var pct = (int)Math.Round(raw, MidpointRounding.ToEven);
-            valueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{pct}%");
-            if (!_syncing) { onChanged(pct / 100f); }
-        };
-        row.AddChild(title);
-        row.AddChild(slider);
-        row.AddChild(valueLabel);
-        return new VolumeRow(title, slider, valueLabel);
+            return;
+        }
+
+        _ = _draftController.Update(CaptureDraftFromSections);
+        UpdateApplyButtonState();
     }
 
-    private void OnToggleLanguagePressed()
+    private void OnPreviewLocale(string locale)
     {
-        _draft.Language = string.Equals(_draft.Language, GameText.EnglishLocale, StringComparison.Ordinal)
-            ? GameText.DefaultLocale
-            : GameText.EnglishLocale;
-        GameText.SetLocale(_draft.Language);
+        if (_syncing || !_draftController.HasActiveDraft)
+        {
+            return;
+        }
+
+        _ = _draftController.PreviewAsync(
+            current => current with { Language = locale },
+            static (draft, _) =>
+            {
+                GameText.SetLocale(draft.Language);
+                return Task.CompletedTask;
+            });
         RefreshLocalizedTexts();
     }
 
-    private void OnSavePressed()
+    private void OnPreviewAudio(bool muted, float master, float bgm, float ambient, float sfx, float ui)
     {
-        _settings.ApplyAndSave(_draft);
-        _initialDraft = _settings.CaptureDraft();
+        if (_syncing || !_draftController.HasActiveDraft)
+        {
+            return;
+        }
+
+        _ = _draftController.PreviewAsync(
+            current => current with
+            {
+                MasterMuted = muted,
+                MasterVolume = master,
+                BgmVolume = bgm,
+                AmbientVolume = ambient,
+                SfxVolume = sfx,
+                UiVolume = ui
+            },
+            (draft, _) =>
+            {
+                _settings.PreviewAudio(draft.MasterMuted, draft.MasterVolume, draft.BgmVolume, draft.SfxVolume, draft.UiVolume, draft.AmbientVolume);
+                return Task.CompletedTask;
+            });
+    }
+
+    private Task RevertLivePreviewAsync(SettingsDraftSnapshot original, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _settings.PreviewAudio(original.MasterMuted, original.MasterVolume, original.BgmVolume, original.SfxVolume, original.UiVolume, original.AmbientVolume);
+        GameText.SetLocale(original.Language);
+        return Task.CompletedTask;
+    }
+
+    private void HandleCancelRequested()
+    {
+        if (_activeTab >= 0 && _activeTab < _sections.Count && _sections[_activeTab].HandleCancelInput())
+        {
+            _audio.Play(UiCue.Back);
+            return;
+        }
+
+        if (_unsavedGuard is { Visible: true })
+        {
+            _unsavedGuard.Dismiss();
+            _audio.Play(UiCue.Back);
+            return;
+        }
+
+        OnCloseButtonPressed();
+    }
+
+    private void OnCloseButtonPressed()
+    {
+        CancelAllSectionTransients();
+        if (_draftController.HasActiveDraft && _draftController.IsDirty)
+        {
+            _unsavedGuard.Open(OnSaveAndClosePressed, OnDiscardAndClosePressed, () => _audio.Play(UiCue.Back), _audio);
+            return;
+        }
+
+        _audio.Play(UiCue.Back);
+        Close(revertDraft: true);
+    }
+
+    private void OnDiscardAndClosePressed()
+    {
+        _audio.Play(UiCue.Back);
+        Close(revertDraft: true);
+    }
+
+    private void OnSaveAndClosePressed() => _ = SaveAndCloseAsync();
+
+    private async Task SaveAndCloseAsync()
+    {
+        await CommitCurrentDraftAsync().ConfigureAwait(true);
+        _audio.Play(UiCue.Back);
         Close(revertDraft: false);
     }
 
-    private void PreviewAudioDraft() =>
-        _settings.PreviewAudio(_draft.MasterMuted, _draft.MasterVolume, _draft.BgmVolume, _draft.SfxVolume, _draft.UiVolume);
+    private void OnApplyPressed() => _ = CommitCurrentDraftAsync();
 
-    private void SyncControlsFromDraft()
+    private async Task CommitCurrentDraftAsync()
     {
+        if (!_draftController.HasActiveDraft)
+        {
+            return;
+        }
+
+        CancelAllSectionTransients();
+        ResetConfirmAllState();
+        _ = _draftController.Update(CaptureDraftFromSections);
+        _ = await _draftController.CommitAsync(
+            (snapshot, ct) => _settings.ApplyDraftAsync(snapshot, ct)).ConfigureAwait(true);
+        _draftController.BeginEdit(_settings.CaptureDraft());
+        SyncSectionsFromCurrentDraft();
+        UpdateApplyButtonState();
+        RefreshLocalizedTexts();
+    }
+
+    private void OnResetAllPressed() => _ = ResetAllAsync();
+
+    private async Task ResetAllAsync()
+    {
+        CancelAllSectionTransients();
+        if (!_confirmResetPending)
+        {
+            _confirmResetPending = true;
+            _confirmResetRemaining = ResetConfirmWindowSeconds;
+            _resetAllButton.Text = GameText.Tr("l10n.settings.reset_all_confirm");
+            _resetAllButton.ThemeTypeVariation = "DangerButton";
+            _audio.Play(UiCue.Click);
+            return;
+        }
+
+        ResetConfirmAllState();
+        await _settings.ResetAllToDefaultsAsync().ConfigureAwait(true);
+        _draftController.BeginEdit(_settings.CaptureDraft());
+        SyncSectionsFromCurrentDraft();
+        UpdateApplyButtonState();
+        RefreshLocalizedTexts();
+    }
+
+    private void ResetConfirmAllState()
+    {
+        _confirmResetPending = false;
+        _confirmResetRemaining = 0f;
+        if (_resetAllButton is not null && IsInsideTree())
+        {
+            _resetAllButton.Text = GameText.Tr("l10n.settings.reset_all");
+            _resetAllButton.ThemeTypeVariation = "SecondaryButton";
+        }
+    }
+
+    private SettingsDraftSnapshot CaptureDraftFromSections(SettingsDraftSnapshot current)
+    {
+        var draft = current;
+        for (var i = 0; i < _sections.Count; i++)
+        {
+            draft = _sections[i].WriteToDraft(draft);
+        }
+
+        return draft;
+    }
+
+    private void SyncSectionsFromCurrentDraft()
+    {
+        if (!_draftController.HasActiveDraft)
+        {
+            return;
+        }
+
         _syncing = true;
         try
         {
-            SetSliderPercent(_masterRow, _draft.MasterVolume);
-            SetSliderPercent(_musicRow, _draft.BgmVolume);
-            SetSliderPercent(_sfxRow, _draft.SfxVolume);
-            SetSliderPercent(_uiRow, _draft.UiVolume);
-            _muteCheck.ButtonPressed = _draft.MasterMuted;
-            _vsyncCheck.ButtonPressed = _draft.VSync;
-            _showFpsCheck.ButtonPressed = _draft.ShowFpsCounter;
+            var current = _draftController.Current;
+            for (var i = 0; i < _sections.Count; i++)
+            {
+                _sections[i].SyncFromDraft(current);
+            }
         }
         finally
         {
@@ -234,28 +412,45 @@ internal sealed partial class SettingsModal : Control
         }
     }
 
-    private void RefreshLocalizedTexts()
+    private void CancelAllSectionTransients()
     {
-        if (!_built) { return; }
-        _titleLabel.Text = GameText.Tr("l10n.common.settings_title");
-        _masterRow.Title.Text = GameText.Tr("l10n.common.settings_master_vol");
-        _musicRow.Title.Text = GameText.Tr("l10n.common.settings_music_vol");
-        _sfxRow.Title.Text = GameText.Tr("l10n.common.settings_sfx_vol");
-        _uiRow.Title.Text = GameText.Tr("l10n.common.settings_ui_vol");
-        _muteCheck.Text = GameText.Tr("l10n.common.settings_mute");
-        _vsyncCheck.Text = GameText.Tr("l10n.common.settings_vsync");
-        _showFpsCheck.Text = GameText.Tr("l10n.common.settings_show_fps");
-        _languageLabel.Text = GameText.Tr("l10n.common.settings_language");
-        var isEnglish = string.Equals(_draft.Language, GameText.EnglishLocale, StringComparison.Ordinal);
-        _languageButton.Text = GameText.Tr(isEnglish ? "l10n.common.lang_en" : "l10n.common.lang_zh");
-        _saveButton.Text = GameText.Tr("l10n.common.btn_save");
-        _closeButton.Text = GameText.Tr("l10n.common.btn_close");
+        for (var i = 0; i < _sections.Count; i++)
+        {
+            _sections[i].ResetTransientState();
+        }
     }
 
-    private static void SetSliderPercent(VolumeRow row, float linear)
+    private void UpdateApplyButtonState()
     {
-        var pct = Math.Clamp((int)Math.Round(linear * 100f, MidpointRounding.ToEven), 0, 100);
-        row.Slider.Value = pct;
-        row.Value.Text = string.Create(CultureInfo.InvariantCulture, $"{pct}%");
+        if (_applyButton is null)
+        {
+            return;
+        }
+
+        var dirty = _draftController.HasActiveDraft && (_draftController.IsDirty || _draftController.HasLivePreview);
+        _applyButton.Disabled = !dirty;
+        _applyButton.ThemeTypeVariation = dirty ? "PrimaryButton" : "SecondaryButton";
+    }
+
+    private void RefreshLocalizedTexts()
+    {
+        if (!_built)
+        {
+            return;
+        }
+
+        _titleLabel.Text = GameText.Tr("l10n.common.settings_title");
+        for (var i = 0; i < _sections.Count; i++)
+        {
+            _tabButtons[i].Text = _sections[i].ResolveTabTitle();
+            _sections[i].RefreshLocalizedTexts();
+        }
+
+        _resetAllButton.Text = _confirmResetPending
+            ? GameText.Tr("l10n.settings.reset_all_confirm")
+            : GameText.Tr("l10n.settings.reset_all");
+        _closeButton.Text = GameText.Tr("l10n.common.btn_close");
+        _applyButton.Text = GameText.Tr("l10n.common.btn_save");
+        _unsavedGuard?.RefreshLocalizedTexts();
     }
 }
