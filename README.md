@@ -1,6 +1,6 @@
 # GFramework-Godot-Template
 
-A modern **Godot 4.8 (.NET)** + **.NET 10** + **GFramework 3.8.0** game template with a strict 3-project architecture, compile-time Roslyn quality gates, deterministic locked NuGet restores, multi-domain `.po` localization, and cross-platform headless/Xvfb verification tooling.
+A modern **Godot 4.8 (.NET)** + **.NET 10** + **GFramework 3.9.0** game template with a strict 3-project architecture, compile-time Roslyn quality gates, deterministic locked NuGet restores, multi-domain `.po` localization, and cross-platform headless/Xvfb verification tooling.
 
 ## Architecture Overview
 
@@ -18,7 +18,7 @@ TemplateGame.sln
 ### Key Guardrails Built In
 
 - **Strict Layer Isolation**: `TemplateGame.Core` enforces `IsAotCompatible=true` and forbids `Godot.*`, `GFramework.Godot.*`, and DI container references (`GF_Arch_001`, `GF_Arch_002`).
-- **Compile-Time Analyzer Gates**: Powered by `GeWuYou.GFramework.Analyzers` (`3.8.0`) and `Meziantou.Analyzer` (`3.0.344`) via `.editorconfig`:
+- **Compile-Time Analyzer Gates**: Powered by `GeWuYou.GFramework.Analyzers` (`3.9.0`) and `Meziantou.Analyzer` (`3.0.344`) via `.editorconfig`:
   - File and method ceilings (`GF_Size_001`–`GF_Size_003`, `MA0051`).
   - Zero runtime reflection / trim-safe serialization (`GF_Reflect_001`, `IL2026`, `IL3050`, `IL2060`, `IL2070`, `IL2075`).
   - Godot UI, input-action, and async lifecycle safety (`GF_Godot_001`, `GF_Godot_002`, `GF_Life_001`–`GF_Life_003`).
@@ -74,13 +74,17 @@ All workflows go through `scripts/dev.py`:
 | `python3 scripts/dev.py bootstrap-tools` | Download and SHA-512-verify Godot `4.8` .NET into the user cache |
 | `python3 scripts/dev.py bootstrap-templates --platform desktop` | Download and verify Godot `4.8` .NET export templates |
 | `python3 scripts/dev.py check` | **Fast prototype check**: file sizes, doctor, Release restore/build/test, Godot import & headless smoke |
-| `python3 scripts/dev.py check --release` | **Release-grade check**: adds localization checks and `ExportRelease` (`win-x64`, `linux-x64`) lockfile checks |
+| `python3 scripts/dev.py check --release` | **Release-grade check**: adds localization, UI theme/chrome, localization hygiene, and `ExportRelease` (`win-x64`, `linux-x64`) lockfile checks |
 | `python3 scripts/dev.py check-file-size --report` | Verify Python and `.gdshader` file-size ceilings |
-| `python3 scripts/dev.py check-localization` | Validate `.po` catalogs, key parity, placeholders, and C# references |
+| `python3 scripts/dev.py check-localization` | Validate `.po` catalogs, key parity, placeholders, unused keys, and C# references |
+| `python3 scripts/dev.py check-ui-theme` | Validate `.tscn` inline overrides, declared theme variations, and minimum 12px font size |
+| `python3 scripts/dev.py check-ui-chrome` | Validate UI chrome `StyleBox` margins, 9-slice integrity, and `ScrollContainer` clipping |
+| `python3 scripts/dev.py check-l10n-hygiene` | Detect hardcoded C# UI text literals and `.po` whitespace drift |
 | `python3 scripts/dev.py format-localization` | Sort `.po` catalogs in UTF-16 Ordinal order and sync `game/project.godot` |
 | `python3 scripts/dev.py smoke --capture artifacts/smoke.png` | Run isolated offscreen capture (`xvfb-run` on Linux; pass `--desktop` only when explicitly approved) |
 | `python3 scripts/dev.py run` / `editor` | Launch the game or Godot editor with tracked runtime ownership receipts |
 | `python3 scripts/dev.py export --preset "Linux" --output exports/game.x86_64` | Export a clean release build and reject leaked `.pdb`/`.xml`/internal artifacts |
+| `python3 scripts/dev.py export-smoke --artifact exports/game.x86_64` | Verify exported executable + `.pck` layout and run headless `--export-opening-smoke` |
 
 ## Documentation
 

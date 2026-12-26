@@ -20,7 +20,14 @@ if str(SCRIPT_DIR) not in sys.path:
 import check_file_size
 import check_localization
 import dev_export
-from gframework_game_tools import development, runtime, toolchain
+from gframework_game_tools import (
+    development,
+    localization_hygiene,
+    runtime,
+    toolchain,
+    ui_chrome_gate,
+    ui_theme_gate,
+)
 from gframework_game_tools.toolchain import ToolError
 
 toolchain.CACHE_NAMESPACE = "templategame"
@@ -32,6 +39,7 @@ GAME_PROJECT = GAME / "TemplateGame.csproj"
 CORE_PROJECT = ROOT / "src/TemplateGame.Core/TemplateGame.Core.csproj"
 TEST_PROJECTS = tuple(sorted(ROOT.glob("tests/*/*.csproj")))
 SMOKE_MARKER = "TEMPLATE_GAME_SMOKE_PASS"
+EXPORT_OPENING_SMOKE_MARKER = "TEMPLATE_GAME_EXPORT_OPENING_PASS"
 ERROR_LINE = re.compile(r"^(?:SCRIPT ERROR:|ERROR:|Unhandled exception|FATAL:)", re.MULTILINE)
 
 FAST_CHECK_STEPS: tuple[tuple[str, ...], ...] = (
@@ -39,13 +47,18 @@ FAST_CHECK_STEPS: tuple[tuple[str, ...], ...] = (
     ("build",), ("test",), ("import",), ("smoke",),
 )
 RELEASE_CHECK_STEPS: tuple[tuple[str, ...], ...] = (
-    ("check-file-size",), ("check-localization",), ("doctor",),
+    ("check-file-size",), ("check-localization",),
+    ("check-ui-theme",), ("check-ui-chrome",), ("check-l10n-hygiene",),
+    ("doctor",),
     ("restore", "--configuration", "ExportRelease", "--runtime", "win-x64"),
     ("restore", "--configuration", "ExportRelease", "--runtime", "linux-x64"),
     ("restore", "--configuration", "Release"),
     ("build",), ("test",), ("import",), ("smoke",),
 )
-NO_TIMEOUT_STEPS = frozenset({"doctor", "check-file-size", "check-localization"})
+NO_TIMEOUT_STEPS = frozenset({
+    "doctor", "check-file-size", "check-localization",
+    "check-ui-theme", "check-ui-chrome", "check-l10n-hygiene",
+})
 
 
 def _has_unexpected_native_error(output: str, ignore_error_patterns: tuple[re.Pattern[str], ...] = ()) -> bool:
@@ -193,6 +206,9 @@ def build_parser() -> argparse.ArgumentParser:
     fl = sub.add_parser("format-localization")
     fl.add_argument("--check", action="store_true")
     fl.add_argument("--json", action="store_true")
+    for gate_cmd in ("check-ui-theme", "check-ui-chrome", "check-l10n-hygiene"):
+        gc = sub.add_parser(gate_cmd)
+        gc.add_argument("--json", action="store_true")
     res = sub.add_parser("restore")
     res.add_argument("--configuration", choices=("Debug", "Release", "ExportRelease"), default="Release")
     res.add_argument("--runtime", choices=tuple(dev_export.RUNTIME_PLATFORMS))
@@ -213,6 +229,9 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--informational-version")
     ex.add_argument("--release-build", action="store_true")
     ex.add_argument("--timeout", type=int, default=600)
+    exs = sub.add_parser("export-smoke")
+    exs.add_argument("--artifact", type=Path, required=True)
+    exs.add_argument("--timeout", type=int, default=180)
     sm = sub.add_parser("smoke")
     sm.add_argument("--capture", type=Path)
     sm.add_argument("--capture-dir", type=Path)
@@ -242,6 +261,32 @@ def _handle_standalone(args: argparse.Namespace) -> int | None:
     if args.command == "format-localization":
         fmt_args = ["format", *(["--check"] if args.check else []), *(["--json"] if args.json else [])]
         return check_localization.main(fmt_args)
+    if args.command == "check-ui-theme":
+        return ui_theme_gate.cli_main([
+            "--root", str(ROOT), "--scene-dir", "game",
+            "--theme", "game/presentation/template_theme.tres",
+            "--min-font-size", "12", "--max-inline-overrides", "0",
+            *(["--json"] if args.json else []),
+        ])
+    if args.command == "check-ui-chrome":
+        return ui_chrome_gate.cli_main([
+            "--root", str(ROOT), "--resource-dir", "game",
+            *(["--json"] if args.json else []),
+        ])
+    if args.command == "check-l10n-hygiene":
+        return localization_hygiene.cli_main([
+            "--root", str(ROOT), "--source-dir", "game",
+            "--manifest", "scripts/localization/domains.json",
+            *(["--json"] if args.json else []),
+        ])
+    if args.command == "export-smoke":
+        with runtime.session_lock(ROOT):
+            dev_export.run_export_smoke_command(
+                ROOT, args.artifact, args.timeout,
+                execute_fn=execute, error_line_re=ERROR_LINE,
+                marker=EXPORT_OPENING_SMOKE_MARKER,
+            )
+        return 0
     if args.command == "runtime-bind":
         print(json.dumps(runtime.bind(ROOT), ensure_ascii=False))
         return 0

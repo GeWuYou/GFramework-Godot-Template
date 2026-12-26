@@ -45,6 +45,7 @@ class RenameConfig:
     slug: str
     snake_name: str
     smoke_marker: str
+    export_opening_marker: str
     dry_run: bool = False
     remove_rename_tools: bool = False
     gitea_ci_runner: str | None = None
@@ -81,6 +82,12 @@ def validate_config(args: argparse.Namespace) -> RenameConfig:
     if smoke_marker == "TEMPLATE_GAME_SMOKE_PASS":
         raise RenameError("--smoke-marker must differ from 'TEMPLATE_GAME_SMOKE_PASS'.")
 
+    export_opening_marker = (
+        f"{smoke_marker.removesuffix('_SMOKE_PASS')}_EXPORT_OPENING_PASS"
+        if smoke_marker.endswith("_SMOKE_PASS")
+        else f"{slug.upper().replace('-', '_')}_EXPORT_OPENING_PASS"
+    )
+
     gitea_runner: str | None = None
     if args.gitea_ci_runner is not None:
         gitea_runner = args.gitea_ci_runner.strip()
@@ -100,6 +107,7 @@ def validate_config(args: argparse.Namespace) -> RenameConfig:
         slug=slug,
         snake_name=to_snake_case(name),
         smoke_marker=smoke_marker,
+        export_opening_marker=export_opening_marker,
         dry_run=bool(args.dry_run),
         remove_rename_tools=bool(args.remove_rename_tools),
         gitea_ci_runner=gitea_runner,
@@ -130,6 +138,9 @@ def _replacement_pairs(cfg: RenameConfig) -> tuple[tuple[str, str], ...]:
     return (
         ('config/name="TemplateGame"', f'config/name="{escaped_display}"'),
         ('GetWindow().Title = "TemplateGame"', f'GetWindow().Title = "{escaped_display}"'),
+        ('application/product_name="TemplateGame"', f'application/product_name="{escaped_display}"'),
+        ('application/file_description="TemplateGame"', f'application/file_description="{escaped_display}"'),
+        ("TEMPLATE_GAME_EXPORT_OPENING_PASS", cfg.export_opening_marker),
         ("TEMPLATE_GAME_SMOKE_PASS", cfg.smoke_marker),
         ("TemplateGame", cfg.name),
         ("template_game", cfg.snake_name),
@@ -340,6 +351,7 @@ def execute_rename(cfg: RenameConfig) -> dict[str, object]:
         "slug": cfg.slug,
         "snakeName": cfg.snake_name,
         "smokeMarker": cfg.smoke_marker,
+        "exportOpeningMarker": cfg.export_opening_marker,
         "editedFiles": sorted(edited_files),
         "renamedPaths": planned_renames,
         "deletedLockfiles": sorted(lockfiles_to_delete),

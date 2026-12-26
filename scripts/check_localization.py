@@ -26,6 +26,7 @@ DEFAULT_MANIFEST = "scripts/localization/domains.json"
 REF_CONFIG = LocalizationRefCheckConfig(
     call_heads=("GameText.Tr", "GameText.Fmt", "TranslationServer.Translate"),
     ui_probe_file=None,
+    check_unused_keys=True,
 )
 
 

@@ -9,8 +9,10 @@ from gframework_game_tools.export import (
     PE_VERSION_RE,
     _stamp_export_preset_version,
     run_export_command as _shared_run_export_command,
+    run_export_smoke_impl,
     temporary_export_preset_version,
     validate_pe_version,
+    verify_export_layout,
 )
 from gframework_game_tools.toolchain import ToolError
 
@@ -61,3 +63,24 @@ def verify_clean_export_output(destination: Path) -> None:
 def run_export_command(game_dir: Path, args, dotnet: str, environment: dict[str, str], timeout: int, **kwargs) -> None:
     _shared_run_export_command(game_dir, args, dotnet, environment, timeout, **kwargs)
     verify_clean_export_output(args.output)
+
+
+def run_export_smoke_command(
+    root: Path,
+    artifact: Path,
+    timeout: int,
+    *,
+    execute_fn,
+    error_line_re,
+    marker: str,
+) -> None:
+    """Validate exported artifact layout and execute headless opening smoke against it."""
+    verify_export_layout(artifact)
+    run_export_smoke_impl(
+        root,
+        artifact,
+        timeout,
+        execute_fn=execute_fn,
+        error_line_re=error_line_re,
+        marker=marker,
+    )

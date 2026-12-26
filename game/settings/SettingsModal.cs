@@ -46,6 +46,7 @@ internal sealed partial class SettingsModal : Control
         GameText.LocaleChanged += RefreshLocalizedTexts;
         if (!_built) { BuildUi(); }
         RefreshLocalizedTexts();
+        GodotUiAudioBinder.MarkCustomClick(_closeButton);
         GodotUiAudioBinder.AttachTree(this, _audio);
     }
 
@@ -112,8 +113,12 @@ internal sealed partial class SettingsModal : Control
         root.AddThemeConstantOverride("separation", 12);
         card.AddChild(root);
 
-        _titleLabel = new Label { Name = "SettingsTitle", HorizontalAlignment = HorizontalAlignment.Center };
-        _titleLabel.AddThemeFontSizeOverride("font_size", 24);
+        _titleLabel = new Label
+        {
+            Name = "SettingsTitle",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            ThemeTypeVariation = "TitleLabel"
+        };
         root.AddChild(_titleLabel);
         root.AddChild(new HSeparator());
         BuildAudioSection(root);

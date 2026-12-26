@@ -31,6 +31,7 @@ window/size/min_height=720
 [dotnet]
 
 project/assembly_name="TemplateGame"
+project/solution_directory=".."
 
 [input]
 

@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     violations: list[str] = []
     checked = 0
-    for rel in discover_files(ROOT, excluded_prefixes=("game/addons/",)):
+    for rel in discover_files(ROOT, excluded_prefixes=("game/addons/", "scripts/gframework_game_tools/")):
         category = classify(rel)
         if category is None:
             continue

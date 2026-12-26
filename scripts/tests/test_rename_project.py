@@ -28,14 +28,26 @@ def _create_fixture(root: Path) -> None:
         "game/packages.lock.json": "{}\n",
         "game/packages.ExportRelease.win-x64.lock.json": "{}\n",
         "game/project.godot": '[application]\nconfig/name="TemplateGame"\n',
+        "game/export_presets.cfg": (
+            '[preset.0]\nname="Windows Desktop"\nexport_path="../exports/win-x64/TemplateGame.exe"\n'
+            '[preset.0.options]\napplication/product_name="TemplateGame"\napplication/file_description="TemplateGame"\n'
+            '[preset.1]\nname="Linux"\nexport_path="../exports/linux-x64/TemplateGame.x86_64"\n'
+            '# cache slug templategame\n'
+        ),
         "game/scripts/Main.cs": (
             "namespace TemplateGame;\n"
             'public class Main { void Ready() { GetWindow().Title = "TemplateGame"; '
-            'Console.WriteLine("TEMPLATE_GAME_SMOKE_PASS"); } }\n'
+            'Console.WriteLine("TEMPLATE_GAME_SMOKE_PASS"); '
+            'Console.WriteLine("TEMPLATE_GAME_EXPORT_OPENING_PASS"); } }\n'
         ),
         "tests/TemplateGame.Core.Tests/TemplateGame.Core.Tests.csproj": "<Project />\n",
         "tests/TemplateGame.Core.Tests/GameStateTests.cs": "using TemplateGame.Core;\n",
-        "scripts/dev.py": 'toolchain.CACHE_NAMESPACE = "templategame"\nSMOKE_MARKER = "TEMPLATE_GAME_SMOKE_PASS"\nSOLUTION = ROOT / "TemplateGame.sln"\n',
+        "scripts/dev.py": (
+            'toolchain.CACHE_NAMESPACE = "templategame"\n'
+            'SMOKE_MARKER = "TEMPLATE_GAME_SMOKE_PASS"\n'
+            'EXPORT_OPENING_SMOKE_MARKER = "TEMPLATE_GAME_EXPORT_OPENING_PASS"\n'
+            'SOLUTION = ROOT / "TemplateGame.sln"\n'
+        ),
         "scripts/rename_project.py": "# rename tool stub containing TemplateGame\n",
         "scripts/tests/test_rename_project.py": "# test stub containing TemplateGame\n",
         "scripts/gframework_game_tools/toolchain.py": "# vendored file must not be touched\n",
@@ -106,22 +118,36 @@ class RenameProjectTests(unittest.TestCase):
 
             godot_cfg = (root / "game/project.godot").read_text(encoding="utf-8")
             self.assertIn('config/name="Star Forge: Dawn"', godot_cfg)
+            export_cfg = (root / "game/export_presets.cfg").read_text(encoding="utf-8")
+            self.assertIn('export_path="../exports/win-x64/StarForge.exe"', export_cfg)
+            self.assertIn('export_path="../exports/linux-x64/StarForge.x86_64"', export_cfg)
+            self.assertIn('application/product_name="Star Forge: Dawn"', export_cfg)
+            self.assertIn('application/file_description="Star Forge: Dawn"', export_cfg)
+            self.assertIn("# cache slug starforge", export_cfg)
             main_cs = (root / "game/scripts/Main.cs").read_text(encoding="utf-8")
             self.assertIn('GetWindow().Title = "Star Forge: Dawn"', main_cs)
             self.assertIn("STARFORGE_SMOKE_PASS", main_cs)
+            self.assertIn("STARFORGE_EXPORT_OPENING_PASS", main_cs)
             state_cs = (root / "src/StarForge.Core/GameState.cs").read_text(encoding="utf-8")
             self.assertIn("namespace StarForge.Core;", state_cs)
             self.assertIn('"star_forge"', state_cs)
             dev_py = (root / "scripts/dev.py").read_text(encoding="utf-8")
             self.assertIn('CACHE_NAMESPACE = "starforge"', dev_py)
             self.assertIn('SMOKE_MARKER = "STARFORGE_SMOKE_PASS"', dev_py)
+            self.assertIn('EXPORT_OPENING_SMOKE_MARKER = "STARFORGE_EXPORT_OPENING_PASS"', dev_py)
             self.assertIn('ROOT / "StarForge.sln"', dev_py)
 
             # Binary file must remain untouched.
             self.assertEqual((root / "game/icon.png").read_bytes(), b"\x89PNG\r\n\x1a\n\x00\x00\x00TemplateGame")
 
             # Verify zero residual template tokens across all text files.
-            forbidden = ("TemplateGame", "template_game", "templategame", "TEMPLATE_GAME_SMOKE_PASS")
+            forbidden = (
+                "TemplateGame",
+                "template_game",
+                "templategame",
+                "TEMPLATE_GAME_SMOKE_PASS",
+                "TEMPLATE_GAME_EXPORT_OPENING_PASS",
+            )
             for path in sorted(root.rglob("*")):
                 if not path.is_file() or path.suffix == ".png":
                     continue

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This document defines the architecture, quality gates, and verification workflows for `TemplateGame` (Godot 4.8 .NET + .NET 10.0.403 + GFramework 3.8.0).
+This document defines the architecture, quality gates, and verification workflows for `TemplateGame` (Godot 4.8 .NET + .NET 10.0.403 + GFramework 3.9.0).
 
 All contributors and AI agents must follow these rules when modifying this repository.
 
@@ -9,7 +9,7 @@ All contributors and AI agents must follow these rules when modifying this repos
 The solution root is `TemplateGame.sln` targeting `net10.0` with SDK `10.0.403` pinned in `global.json`:
 
 - `src/TemplateGame.Core/`: Pure C# domain/simulation/content library (`IsAotCompatible=true`). Must have **zero** dependencies on `Godot.*`, `GFramework.Godot.*`, or DI containers (`GF_Arch_001`). Uses `System.Text.Json` source generation (`TemplateGameJsonContext`) and embedded JSON rules (`Content/Rules/*.json`).
-- `game/`: Godot 4.8 .NET presentation and runtime host (`TemplateGame.csproj`, `project.godot`, `app/`, `presentation/`, `localization/`). Owns Godot scenes, UI views, audio/input adapters, localization catalogs (`localization/<locale>/<domain>.po`), and headless smoke entrypoints.
+- `game/`: Godot 4.8 .NET presentation and runtime host (`TemplateGame.csproj`, `project.godot`, `export_presets.cfg`, `app/`, `presentation/`, `localization/`). Owns Godot scenes, UI views, audio/input adapters, localization catalogs (`localization/<locale>/<domain>.po`), and headless smoke entrypoints.
 - `tests/TemplateGame.Core.Tests/`: NUnit test suite verifying pure domain logic, content loading, and reflection/architecture contracts without requiring the Godot binary.
 - `scripts/`: Python 3.11+ development, export, localization, file-size, and project-instantiation tooling (`dev.py`, `dev_export.py`, `check_file_size.py`, `check_localization.py`, `rename_project.py`, `tests/`). Vendored shared runtime helpers live in `scripts/gframework_game_tools/` (do not edit manually; update via upstream `vendor.py`).
 
@@ -40,7 +40,7 @@ Never weaken, suppress, or downgrade enforced rules in `.editorconfig` or `Direc
 - Catalogs live under `game/localization/<locale>/<domain>.po` and are governed by `scripts/localization/domains.json` (`defaultLocale: zh_CN`, locales `zh_CN` and `en`).
 - Keys follow `l10n.<domain>.<key>` and must stay sorted in UTF-16 Ordinal order across every locale with matching `.NET` composite format placeholders.
 - Run `python3 scripts/dev.py format-localization` after adding or editing keys to sort `.po` files and sync `locale/translations` in `game/project.godot`.
-- Validate catalogs and static C# references (`GameText.Tr`, `GameText.Fmt`, `TranslationServer.Translate`) with `python3 scripts/dev.py check-localization`.
+- Validate catalogs, unused keys, and static C# references (`GameText.Tr`, `GameText.Fmt`, `TranslationServer.Translate`) with `python3 scripts/dev.py check-localization`, and verify UI hardcoded-text & `.po` whitespace hygiene with `python3 scripts/dev.py check-l10n-hygiene`.
 
 ## Verification & Non-Intrusive Execution
 
@@ -51,7 +51,13 @@ Use `scripts/dev.py` as the single development entrypoint:
   Runs `check-file-size`, `doctor`, `restore --configuration Release`, `build`, `test`, `import`, and headless `smoke`.
 - **Full release-grade check**:
   `python3 scripts/dev.py check --release`
-  Adds `check-localization` and locked `ExportRelease` restores for `win-x64` and `linux-x64`.
+  Adds `check-localization`, `check-ui-theme` (`THEME001`–`THEME003`), `check-ui-chrome` (`UIB001`–`UIB005`), `check-l10n-hygiene` (`L10N201`–`L10N202`), and locked `ExportRelease` restores for `win-x64` and `linux-x64`.
+- **Static UI & localization gates**:
+  - `python3 scripts/dev.py check-ui-theme`: Enforces `.tscn` inline theme-override limits, declared `theme_type_variation` tokens in `game/presentation/template_theme.tres`, and minimum 12px font size.
+  - `python3 scripts/dev.py check-ui-chrome`: Enforces 9-slice, `StyleBox` content-margin vs. border safety, and `ScrollContainer` clipping rules.
+  - `python3 scripts/dev.py check-l10n-hygiene`: Rejects hardcoded C# UI display text literals and `.po` leading/trailing whitespace drift.
+- **Exported artifact smoke**:
+  - `python3 scripts/dev.py export-smoke --artifact <path>`: Verifies exported executable + `.pck` layout and runs headless `--export-opening-smoke` (expecting `TEMPLATE_GAME_EXPORT_OPENING_PASS`).
 - **Non-intrusive headless & Xvfb validation**:
   - `python3 scripts/dev.py import` and `python3 scripts/dev.py smoke` run completely headless with `--audio-driver Dummy` and isolated user data.
   - Visual captures (`python3 scripts/dev.py smoke --capture <path>` or `--capture-dir <dir>`) automatically run inside isolated Linux `xvfb-run` without popping up desktop windows or audio. Only pass `--desktop` with explicit user approval.
