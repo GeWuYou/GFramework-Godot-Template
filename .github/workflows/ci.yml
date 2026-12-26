@@ -61,6 +61,15 @@ jobs:
       - name: Check localization catalogs and references
         run: python3 scripts/dev.py check-localization
 
+      - name: Check UI theme discipline
+        run: python3 scripts/dev.py check-ui-theme
+
+      - name: Check UI chrome safety
+        run: python3 scripts/dev.py check-ui-chrome
+
+      - name: Check localization hygiene
+        run: python3 scripts/dev.py check-l10n-hygiene
+
       - name: Restore Release solution
         run: python3 scripts/dev.py restore --configuration Release
 

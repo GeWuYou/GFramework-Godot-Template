@@ -65,7 +65,7 @@ jobs:
           test ! -e "scripts/tests/test_rename_project.py"
           test ! -e ".github/workflows/validate-rename-project.yml"
 
-          if grep -R -n -E 'TemplateGame|template_game|templategame|TEMPLATE_GAME_SMOKE_PASS' . \
+          if grep -R -n -E 'TemplateGame|template_game|templategame|TEMPLATE_GAME_SMOKE_PASS|TEMPLATE_GAME_EXPORT_OPENING_PASS' . \
             --exclude-dir=.git \
             --exclude-dir=.godot \
             --exclude-dir=bin \
@@ -159,7 +159,7 @@ jobs:
 
           $matches = Get-ChildItem -Path . -File -Recurse |
               Where-Object { $_.FullName -notmatch '[\\/](\.git|\.godot|bin|obj|gframework_game_tools)[\\/]' } |
-              Select-String -CaseSensitive -Pattern 'TemplateGame', 'template_game', 'templategame', 'TEMPLATE_GAME_SMOKE_PASS'
+              Select-String -CaseSensitive -Pattern 'TemplateGame', 'template_game', 'templategame', 'TEMPLATE_GAME_SMOKE_PASS', 'TEMPLATE_GAME_EXPORT_OPENING_PASS'
 
           if ($matches) {
               $matches | ForEach-Object { Write-Host $_ }

@@ -13,6 +13,12 @@ internal static class GameSmoke
 {
     private static readonly string[] ExpectedAudioBuses = ["Master", "Music", "Ambient", "SFX", "UI"];
 
+    internal static async Task RunExportOpeningSmokeAsync(GameRoot root)
+    {
+        await WaitFramesAsync(root, 3).ConfigureAwait(true);
+        VerifyMainMenuMounted(root);
+    }
+
     internal static async Task RunFullSmokeAsync(GameRoot root)
     {
         await WaitFramesAsync(root, 3).ConfigureAwait(true);

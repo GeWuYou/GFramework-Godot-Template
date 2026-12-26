@@ -1,9 +1,11 @@
+#if DEBUG
 using System.Globalization;
 using System.Text;
+using GFramework.Gameplay.Common.Commands;
+#endif
 using GFramework.Core.Abstractions.Serializer;
 using GFramework.Core.Abstractions.Storage;
 using GFramework.Game.Abstractions.Runtime;
-using GFramework.Gameplay.Common.Commands;
 using GFramework.Godot.Host;
 using GFramework.Godot.Testing;
 using GFramework.Godot.UI;
@@ -24,7 +26,9 @@ public partial class GameRoot : GodotGameHost
     private GameArchitecture? _architecture;
     private GameApplication? _application;
     private GodotFpsOverlay? _fpsOverlay;
+#if DEBUG
     private GodotDebugConsoleOverlay? _debugConsole;
+#endif
 
     /// <summary>主菜单打包场景资源。</summary>
     [Export]
@@ -48,7 +52,7 @@ public partial class GameRoot : GodotGameHost
     /// <summary>配置窗口标题与命令行验收参数，并启动根宿主。</summary>
     public override void _Ready()
     {
-        GetWindow().Title = "TemplateGame";
+        GetWindow().Title = "TemplateGame"; // l10n-hygiene:ignore
         if (TryParseLaunch(OS.GetCmdlineUserArgs()) is not { } launch)
         {
             GD.PushError("Specify one --capture or --capture-dir flag with a non-empty output path.");
@@ -62,7 +66,7 @@ public partial class GameRoot : GodotGameHost
 
     internal static GodotAcceptance? TryParseLaunch(string[] args)
     {
-        var launch = new GodotAcceptance(args);
+        var launch = new GodotAcceptance(args, "--export-opening-smoke");
         var captureRequested = false;
         foreach (var flag in args)
         {
@@ -119,7 +123,9 @@ public partial class GameRoot : GodotGameHost
 
         MountSettingsModal();
         MountFpsOverlay();
+#if DEBUG
         MountDebugConsole();
+#endif
         Settings.SettingsChanged += SyncFpsOverlayVisibility;
         SyncFpsOverlayVisibility();
 
@@ -231,6 +237,7 @@ public partial class GameRoot : GodotGameHost
         AddChild(_fpsOverlay);
     }
 
+#if DEBUG
     private void MountDebugConsole()
     {
         if (IsSmokeMode)
@@ -246,7 +253,7 @@ public partial class GameRoot : GodotGameHost
             Registry = registry,
             Labels = new GodotDebugConsoleLabels
             {
-                Title = "TemplateGame Debug Console (~ / F10)",
+                Title = "TemplateGame Debug Console (~ / F10)", // l10n-hygiene:ignore
                 InputPlaceholder = "Type /help or /turn [delta]...",
                 WelcomeMessage = "Debug console ready. Supported commands: /help, /turn."
             }
@@ -307,6 +314,7 @@ public partial class GameRoot : GodotGameHost
 
         return SlashCommandResult.Ok(sb.ToString());
     }
+#endif
 
     private void SyncFpsOverlayVisibility()
     {
@@ -318,8 +326,14 @@ public partial class GameRoot : GodotGameHost
 
     private async Task RunAcceptanceAsync()
     {
+        var isExportOpeningSmoke = Acceptance.Has("--export-opening-smoke");
         var code = await GodotAcceptance.RunAsync(Lifecycle, _ =>
         {
+            if (isExportOpeningSmoke)
+            {
+                return GameSmoke.RunExportOpeningSmokeAsync(this);
+            }
+
             if (Acceptance.Has("--smoke"))
             {
                 return GameSmoke.RunFullSmokeAsync(this);
@@ -340,7 +354,9 @@ public partial class GameRoot : GodotGameHost
 
         if (code == 0)
         {
-            GD.Print("TEMPLATE_GAME_SMOKE_PASS");
+            GD.Print(isExportOpeningSmoke
+                ? "TEMPLATE_GAME_EXPORT_OPENING_PASS"
+                : "TEMPLATE_GAME_SMOKE_PASS");
         }
 
         await RequestQuitAsync().ConfigureAwait(true);
