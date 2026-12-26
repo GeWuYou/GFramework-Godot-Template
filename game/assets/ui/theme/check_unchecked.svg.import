@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bq5wyk3ev5q62"
-path="res://.godot/imported/checkbox_checked.svg-129e7fdd87adb4d65db07de9ab6b43d6.ctex"
+uid="uid://rtuga343ccx7"
+path="res://.godot/imported/check_unchecked.svg-a15f91e785248dea78702d8379ba4ce7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/theme/checkbox_checked.svg"
-dest_files=["res://.godot/imported/checkbox_checked.svg-129e7fdd87adb4d65db07de9ab6b43d6.ctex"]
+source_file="res://assets/ui/theme/check_unchecked.svg"
+dest_files=["res://.godot/imported/check_unchecked.svg-a15f91e785248dea78702d8379ba4ce7.ctex"]
 
 [params]
 
