@@ -16,8 +16,21 @@ public enum UiCue
     Back = 2
 }
 
+/// <summary>设置页音频滑块拖拽松手后的试听总线类别。</summary>
+public enum AudioPreviewChannel
+{
+    /// <summary>战斗/世界音效总线试听。</summary>
+    Sfx = 0,
+
+    /// <summary>界面交互音效总线试听。</summary>
+    Ui = 1,
+
+    /// <summary>环境音景总线试听。</summary>
+    Ambient = 2
+}
+
 /// <summary>
-///     轻量级多总线音频服务：基于 <see cref="GodotAudioService" /> 管理 UI 交互声道池与程序化 PCM16 合成音效。
+///     轻量级多总线音频服务：基于 <see cref="GodotAudioService" /> 管理 UI/Combat/Ambient 声道池与程序化 PCM16 合成音效。
 /// </summary>
 public sealed partial class GameAudioService : GodotAudioService
 {
@@ -28,6 +41,9 @@ public sealed partial class GameAudioService : GodotAudioService
     private const string ClickCueId = "ui.click";
     private const string BackCueId = "ui.back";
     private const string DisabledCueId = "ui.disabled";
+    private const string SfxPreviewCueId = "preview.sfx";
+    private const string AmbientPreviewCueId = "preview.ambient";
+    private const string AmbientPreviewGroup = "ambient_preview";
 
     /// <summary>初始化分组声道池与默认音频配置。</summary>
     public GameAudioService()
@@ -61,6 +77,32 @@ public sealed partial class GameAudioService : GodotAudioService
             priority: 1);
     }
 
+    /// <summary>播放音频滑块拖拽结束后的对应总线试听提示音。</summary>
+    /// <param name="channel">目标试听总线类别。</param>
+    public void PlaySliderPreview(AudioPreviewChannel channel)
+    {
+        if (channel == AudioPreviewChannel.Ui)
+        {
+            Play(UiCue.Click);
+            return;
+        }
+
+        var isAmbient = channel == AudioPreviewChannel.Ambient;
+        var cueId = isAmbient ? AmbientPreviewCueId : SfxPreviewCueId;
+        if (!HasSfx(cueId))
+        {
+            RegisterSfx(cueId, CreatePreviewStream(channel));
+        }
+
+        _ = PlaySfx(
+            cueId,
+            voiceGroup: isAmbient ? AmbientPreviewGroup : AudioVoiceGroups.Combat,
+            minIntervalMsec: 80UL,
+            gainDb: isAmbient ? -6.0f : -4.0f,
+            pitchJitter: 0.0f,
+            priority: 1);
+    }
+
     /// <summary>为指定界面音效合成确定性的 22050Hz 单声道 16-bit PCM 音频流。</summary>
     /// <param name="cue">界面音效类型。</param>
     /// <returns>新建的单声道 PCM16 音频流。</returns>
@@ -75,6 +117,20 @@ public sealed partial class GameAudioService : GodotAudioService
         };
     }
 
+    /// <summary>为音频设置试听合成确定性的 22050Hz 单声道 16-bit PCM 音频流。</summary>
+    /// <param name="channel">试听总线类别。</param>
+    /// <returns>新建的单声道 PCM16 音频流。</returns>
+    public static AudioStreamWav CreatePreviewStream(AudioPreviewChannel channel)
+    {
+        var synth = new ProceduralAudio(ProceduralSampleRate);
+        return channel switch
+        {
+            AudioPreviewChannel.Ambient => synth.SynthesizeTone(0.18, 260.0, 310.0, gain: 0.18, noiseMix: 0.14),
+            AudioPreviewChannel.Sfx => synth.SynthesizeTone(0.11, 380.0, 220.0, gain: 0.28, noiseMix: 0.12),
+            _ => CreateCueStream(UiCue.Click)
+        };
+    }
+
     /// <inheritdoc />
     protected override void OnAudioReady()
     {
@@ -83,6 +139,8 @@ public sealed partial class GameAudioService : GodotAudioService
         RegisterSfx(ClickCueId, CreateCueStream(UiCue.Click));
         RegisterSfx(BackCueId, CreateCueStream(UiCue.Back));
         RegisterSfx(DisabledCueId, CreateCueStream(UiCue.Back));
+        RegisterSfx(SfxPreviewCueId, CreatePreviewStream(AudioPreviewChannel.Sfx));
+        RegisterSfx(AmbientPreviewCueId, CreatePreviewStream(AudioPreviewChannel.Ambient));
     }
 
     private static string ToCueId(UiCue cue) => cue switch
@@ -97,7 +155,8 @@ public sealed partial class GameAudioService : GodotAudioService
         VoiceGroups =
         [
             new AudioVoiceGroupConfig(AudioVoiceGroups.Interface, 4, "UI"),
-            new AudioVoiceGroupConfig(AudioVoiceGroups.Combat, 6, "SFX")
+            new AudioVoiceGroupConfig(AudioVoiceGroups.Combat, 6, "SFX"),
+            new AudioVoiceGroupConfig(AmbientPreviewGroup, 2, "Ambient")
         ],
         EnableAmbientChannel = true,
         DefaultCrossfadeSeconds = 0.6f,
