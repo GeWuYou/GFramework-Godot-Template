@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This document defines the architecture, quality gates, and verification workflows for `TemplateGame` (Godot 4.8 .NET + .NET 10.0.403 + GFramework 5.1.0).
+This document defines the architecture, quality gates, and verification workflows for `TemplateGame` (Godot 4.8 .NET + .NET 10.0.403 + GFramework 5.1.1).
 
 All contributors and AI agents must follow these rules when modifying this repository.
 
@@ -9,9 +9,9 @@ All contributors and AI agents must follow these rules when modifying this repos
 The solution root is `TemplateGame.sln` targeting `net10.0` with SDK `10.0.403` pinned in `global.json`:
 
 - `src/TemplateGame.Core/`: Pure C# domain/simulation/content library (`IsAotCompatible=true`). Must have **zero** dependencies on `Godot.*`, `GFramework.Godot.*`, or DI containers (`GF_Arch_001`). Uses `System.Text.Json` source generation (`TemplateGameJsonContext`) and embedded JSON rules (`Content/Rules/*.json`).
-- `game/`: Godot 4.8 .NET presentation and runtime host (`TemplateGame.csproj` referencing `GeWuYou.GFramework.Godot.All`, `project.godot`, `export_presets.cfg`, `app/`, `presentation/`, `save/`, `settings/`, `localization/`). Uses GFramework 5.1.0 runtime primitives (`GodotGameHost`, `AddGodotGameRuntime(..., options: new GodotRuntimeOptions { ... })`, `UiService` retained modal routing with explicit `ownsControl`, `IPauseStackManager` + `GodotPauseHandler`, `GodotConfirmDialog`, `GodotToastStack`, `GodotAnchoredPopover`, `GodotLocalizationService` + generated `LocalizationKeys`, `VersionedDocumentStore<T>` + `GuardedSaveWorkflow` over `ScopedStorage`/`GodotFileStorage`, `GodotDiagnosticsCoordinator.ExportBundleWithWatermarkAsync`, `GodotAudioServiceOptions.FromBusMap`, `SettingsModel<UnifiedSettingsDataRepository>`, `SettingsRowFactory` with `Label` handles, `GodotRebindRow`, `[GenerateSettingsData]`, zero-reflection `GameSettingsJsonContext`, `GeWuYou.GFramework.Godot.Acceptance`, and `GameVersionFormatter`).
+- `game/`: Godot 4.8 .NET presentation and runtime host (`TemplateGame.csproj` referencing `GeWuYou.GFramework.Godot.All`, `project.godot`, `export_presets.cfg`, `app/`, `presentation/`, `save/`, `settings/`, `localization/`). Uses GFramework 5.1.1 runtime primitives (`GodotGameHost`, `AddGodotGameRuntime(..., options: new GodotRuntimeOptions { ... })`, `UiService` retained modal routing with explicit `ownsControl`, `IPauseStackManager` + `GodotPauseHandler`, `GodotConfirmDialog`, `GodotToastStack`, `GodotAnchoredPopover`, `GodotLocalizationService` + generated `LocalizationKeys` & `AudioBuses`, `VersionedDocumentStore<T>` + `GuardedSaveWorkflow` + `DirtyFlushDebouncePolicy` over `ScopedStorage`/`GodotFileStorage`, `GodotDiagnosticsCoordinator.ExportBundleWithWatermarkAsync`, `GodotAudioServiceOptions.FromBusMap`, `SettingsModel<UnifiedSettingsDataRepository>`, `SettingsRowFactory` with `Label` handles, `GodotRebindRow`, `[GenerateSettingsData]`, zero-reflection `GameSettingsJsonContext`, `GeWuYou.GFramework.Godot.Acceptance` + `GodotUiReadabilityProbe`, and `GameVersionFormatter`).
 - `tests/TemplateGame.Core.Tests/`: NUnit test suite verifying pure domain logic, content loading, and reflection/architecture contracts without requiring the Godot binary.
-- `game_tools.toml`, `.agents/skills/gframework-*`, & `scripts/`: Declarative workflow configuration for installed `gframework-game-tools` (`2.1.0`, `gft` CLI, including `gft api search/show` and `gft ai sync --check`) plus thin compatibility wrappers (`scripts/dev.py`, `scripts/auto_tag.py`), project instantiation (`scripts/rename_project.py`), localization manifest (`scripts/localization/domains.json`), and Python unit tests (`scripts/tests/`).
+- `game_tools.toml`, `.agents/skills/gframework-*`, & `scripts/`: Declarative workflow configuration for installed `gframework-game-tools` (`2.1.1`, `gft` CLI, including `gft api search/show` and `gft ai sync --check`) plus thin compatibility wrappers (`scripts/dev.py`, `scripts/auto_tag.py`), project instantiation (`scripts/rename_project.py`), localization manifest (`scripts/localization/domains.json`), and Python unit tests (`scripts/tests/`).
 
 ## Compile-Time & Static Quality Gates
 
@@ -44,7 +44,7 @@ Never weaken, suppress, or downgrade enforced rules in `.editorconfig` or `Direc
 
 ## Verification & Non-Intrusive Execution
 
-Use `gft` (backed by `game_tools.toml` and `gframework-game-tools 2.1.0`) or its thin wrapper `python3 scripts/dev.py` as the single development entrypoint:
+Use `gft` (backed by `game_tools.toml` and `gframework-game-tools 2.1.1`) or its thin wrapper `python3 scripts/dev.py` as the single development entrypoint:
 
 - **Fast check** (default):
   `gft check` (or `python3 scripts/dev.py check`)
@@ -82,7 +82,7 @@ Then regenerate NuGet lockfiles (`python3 scripts/dev.py restore --configuration
 - Keep PRs focused, include verification commands/outputs, and never commit generated build outputs or local secrets.
 
 <!-- gframework:ai-index:start -->
-## GFramework AI Index (v5.1.0)
+## GFramework AI Index (v5.1.1)
 - Installed packages (14): `GeWuYou.GFramework.Analyzers`, `GeWuYou.GFramework.Core`, `GeWuYou.GFramework.Core.Abstractions`, `GeWuYou.GFramework.Game`, `GeWuYou.GFramework.Game.Abstractions`, `GeWuYou.GFramework.Game.SourceGenerators` (+8 more)
 - Mandatory discovery rule: Before implementing infrastructure or guessing framework APIs, run `gft api search <query>` and `gft api show <TypeOrMember> [--signatures]`.
 

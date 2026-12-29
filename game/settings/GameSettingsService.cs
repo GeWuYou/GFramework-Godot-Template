@@ -13,6 +13,7 @@ using GFramework.Godot.Setting.Data;
 using Godot;
 using TemplateGame.Localization;
 using TemplateGame.Presentation;
+using GeneratedAudioBuses = GFramework.Godot.Generated.AudioBuses;
 
 namespace TemplateGame.Settings;
 
@@ -27,11 +28,11 @@ internal sealed partial class GameSettingsService
 
     internal static readonly AudioBusMap AudioBuses = new()
     {
-        Master = "Master", MasterBaseDb = 0f,
-        Bgm = "Music", BgmBaseDb = -4f,
-        Ambient = "Ambient", AmbientBaseDb = -8f,
-        Sfx = "SFX", SfxBaseDb = 0f,
-        Ui = "UI", UiBaseDb = -2f,
+        Master = GeneratedAudioBuses.Master, MasterBaseDb = 0f,
+        Bgm = GeneratedAudioBuses.Music, BgmBaseDb = -4f,
+        Ambient = GeneratedAudioBuses.Ambient, AmbientBaseDb = -8f,
+        Sfx = GeneratedAudioBuses.SFX, SfxBaseDb = 0f,
+        Ui = GeneratedAudioBuses.UI, UiBaseDb = -2f,
         MuteBusWhenSilent = true, SilentDb = -72f, SilenceLinearThreshold = 0.001f
     };
 

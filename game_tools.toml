@@ -55,6 +55,7 @@ resource_dirs = ["game"]
 name = "ai-sync"
 command = ["gft", "ai", "sync", "--check"]
 release_only = false
+after_restore = true
 timeout = 60
 
 [export]
