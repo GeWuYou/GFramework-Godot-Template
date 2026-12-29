@@ -18,8 +18,10 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
 
     private Label _monitoringHeader = null!;
     private HBoxContainer _perfMonitoringRow = null!;
+    private Label _perfMonitoringLabel = null!;
     private CheckButton _perfMonitoringToggle = null!;
     private HBoxContainer _perfAutoWarnRow = null!;
+    private Label _perfAutoWarnLabel = null!;
     private CheckButton _perfAutoWarnToggle = null!;
     private Label _exportCardTitle = null!;
     private Label _exportCardDesc = null!;
@@ -46,7 +48,7 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
         _monitoringHeader.Name = "DiagnosticsMonitoringHeader";
         box.AddChild(_monitoringHeader);
 
-        (_perfMonitoringRow, _perfMonitoringToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
+        (_perfMonitoringRow, _perfMonitoringLabel, _perfMonitoringToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
         {
             UpdateChildStates();
             if (!_syncing)
@@ -57,7 +59,7 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
         _perfMonitoringToggle.Name = "PerfMonitoringToggle";
         box.AddChild(_perfMonitoringRow);
 
-        (_perfAutoWarnRow, _perfAutoWarnToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
+        (_perfAutoWarnRow, _perfAutoWarnLabel, _perfAutoWarnToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
         {
             if (!_syncing)
             {
@@ -100,10 +102,10 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
     {
         _monitoringHeader.Text = GameText.Tr("l10n.settings.section_diagnostics");
         SettingsSectionUiHelpers.SetRowTextAndTooltip(
-            _perfMonitoringRow, _perfMonitoringToggle,
+            _perfMonitoringRow, _perfMonitoringLabel, _perfMonitoringToggle,
             GameText.Tr("l10n.settings.perf_monitoring"), GameText.Tr("l10n.settings.tip_perf_monitoring"));
         SettingsSectionUiHelpers.SetRowTextAndTooltip(
-            _perfAutoWarnRow, _perfAutoWarnToggle,
+            _perfAutoWarnRow, _perfAutoWarnLabel, _perfAutoWarnToggle,
             GameText.Tr("l10n.settings.perf_auto_warn"));
 
         _exportCardTitle.Text = GameText.Tr("l10n.settings.diag_export_title");
@@ -122,8 +124,7 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
 
-        var stack = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        stack.AddThemeConstantOverride("separation", 10);
+        var stack = new VBoxContainer { ThemeTypeVariation = "VBoxCompact", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         card.AddChild(stack);
 
         _exportCardTitle = new Label
@@ -142,8 +143,7 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
         stack.AddChild(_exportCardTitle);
         stack.AddChild(_exportCardDesc);
 
-        var row = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        row.AddThemeConstantOverride("separation", 10);
+        var row = new HBoxContainer { ThemeTypeVariation = "HBoxCompact", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 
         _exportBundleButton = new Button
         {

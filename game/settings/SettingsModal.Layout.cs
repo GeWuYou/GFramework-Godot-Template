@@ -29,8 +29,12 @@ internal sealed partial class SettingsModal
         };
         center.AddChild(_card);
 
-        var root = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        root.AddThemeConstantOverride("separation", 12);
+        var root = new VBoxContainer
+        {
+            ThemeTypeVariation = "VBoxStandard",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill
+        };
         _card.AddChild(root);
 
         _titleLabel = new Label
@@ -41,8 +45,12 @@ internal sealed partial class SettingsModal
         };
         root.AddChild(_titleLabel);
 
-        _tabBarRow = new HBoxContainer { Name = "SettingsTabBarRow", Alignment = BoxContainer.AlignmentMode.Center };
-        _tabBarRow.AddThemeConstantOverride("separation", 8);
+        _tabBarRow = new HBoxContainer
+        {
+            Name = "SettingsTabBarRow",
+            ThemeTypeVariation = "HBoxTight",
+            Alignment = BoxContainer.AlignmentMode.Center
+        };
         root.AddChild(_tabBarRow);
 
         _tabBodyPanel = new PanelContainer
@@ -87,8 +95,12 @@ internal sealed partial class SettingsModal
 
     private void BuildFooter(VBoxContainer parent)
     {
-        var row = new HBoxContainer { Name = "SettingsFooter", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        row.AddThemeConstantOverride("separation", 12);
+        var row = new HBoxContainer
+        {
+            Name = "SettingsFooter",
+            ThemeTypeVariation = "HBoxStandard",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill
+        };
         parent.AddChild(row);
 
         _resetAllButton = new Button
@@ -133,11 +145,11 @@ internal sealed partial class SettingsModal
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
             ClipContents = true
         };
-        var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        margin.AddThemeConstantOverride("margin_left", 16);
-        margin.AddThemeConstantOverride("margin_top", 12);
-        margin.AddThemeConstantOverride("margin_right", 20);
-        margin.AddThemeConstantOverride("margin_bottom", 16);
+        var margin = new MarginContainer
+        {
+            ThemeTypeVariation = "SettingsPageMargin",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill
+        };
         margin.AddChild(content);
         scroll.AddChild(margin);
         return scroll;

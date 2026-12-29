@@ -753,6 +753,82 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxEmpty" id="StyleBox_menu_sec_empty"]
+content_margin_left = 24.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBox_menu_sec_compact_empty"]
+content_margin_left = 24.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_menu_sec_hover"]
+content_margin_left = 24.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.118, 0.149, 0.212, 0.8)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.39, 0.54, 0.76, 0.56)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_menu_sec_pressed"]
+content_margin_left = 24.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.078, 0.098, 0.145, 0.92)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.56, 0.76, 0.98, 0.82)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_menu_sec_compact_hover"]
+content_margin_left = 24.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+bg_color = Color(0.118, 0.149, 0.212, 0.8)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.39, 0.54, 0.76, 0.56)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_menu_sec_compact_pressed"]
+content_margin_left = 24.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+bg_color = Color(0.078, 0.098, 0.145, 0.92)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.56, 0.76, 0.98, 0.82)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [sub_resource type="StyleBoxLine" id="StyleBox_hseparator"]
 color = Color(0.28, 0.34, 0.45, 0.6)
 thickness = 1
@@ -967,3 +1043,58 @@ VScrollBar/styles/grabber_pressed = SubResource("StyleBox_scroll_grabber_pressed
 VScrollBar/styles/scroll = SubResource("StyleBox_scroll_track")
 VScrollBar/styles/scroll_focus = SubResource("StyleBox_btn_focus")
 VSeparator/styles/separator = SubResource("StyleBox_vseparator")
+HBoxCompact/base_type = &"HBoxContainer"
+HBoxCompact/constants/separation = 10
+HBoxStandard/base_type = &"HBoxContainer"
+HBoxStandard/constants/separation = 12
+HBoxTight/base_type = &"HBoxContainer"
+HBoxTight/constants/separation = 8
+LeftRailMargin/base_type = &"MarginContainer"
+LeftRailMargin/constants/margin_bottom = 44
+LeftRailMargin/constants/margin_left = 64
+LeftRailMargin/constants/margin_right = 24
+LeftRailMargin/constants/margin_top = 44
+LeftRailMarginCompact/base_type = &"MarginContainer"
+LeftRailMarginCompact/constants/margin_bottom = 24
+LeftRailMarginCompact/constants/margin_left = 40
+LeftRailMarginCompact/constants/margin_right = 24
+LeftRailMarginCompact/constants/margin_top = 24
+MenuRailColumn/base_type = &"VBoxContainer"
+MenuRailColumn/constants/separation = 12
+MenuRailColumnCompact/base_type = &"VBoxContainer"
+MenuRailColumnCompact/constants/separation = 8
+MenuSecondaryButton/base_type = &"Button"
+MenuSecondaryButton/colors/font_color = Color(0.84, 0.89, 0.96, 0.92)
+MenuSecondaryButton/colors/font_disabled_color = Color(0.52, 0.57, 0.66, 0.62)
+MenuSecondaryButton/colors/font_focus_color = Color(0.95, 0.98, 1, 1)
+MenuSecondaryButton/colors/font_hover_color = Color(1, 1, 1, 1)
+MenuSecondaryButton/colors/font_pressed_color = Color(0.76, 0.89, 1, 1)
+MenuSecondaryButton/styles/disabled = SubResource("StyleBox_menu_sec_empty")
+MenuSecondaryButton/styles/focus = SubResource("StyleBox_btn_focus")
+MenuSecondaryButton/styles/hover = SubResource("StyleBox_menu_sec_hover")
+MenuSecondaryButton/styles/hover_pressed = SubResource("StyleBox_menu_sec_pressed")
+MenuSecondaryButton/styles/normal = SubResource("StyleBox_menu_sec_empty")
+MenuSecondaryButton/styles/pressed = SubResource("StyleBox_menu_sec_pressed")
+MenuSecondaryButtonCompact/base_type = &"Button"
+MenuSecondaryButtonCompact/colors/font_color = Color(0.84, 0.89, 0.96, 0.92)
+MenuSecondaryButtonCompact/colors/font_disabled_color = Color(0.52, 0.57, 0.66, 0.62)
+MenuSecondaryButtonCompact/colors/font_focus_color = Color(0.95, 0.98, 1, 1)
+MenuSecondaryButtonCompact/colors/font_hover_color = Color(1, 1, 1, 1)
+MenuSecondaryButtonCompact/colors/font_pressed_color = Color(0.76, 0.89, 1, 1)
+MenuSecondaryButtonCompact/styles/disabled = SubResource("StyleBox_menu_sec_compact_empty")
+MenuSecondaryButtonCompact/styles/focus = SubResource("StyleBox_btn_focus")
+MenuSecondaryButtonCompact/styles/hover = SubResource("StyleBox_menu_sec_compact_hover")
+MenuSecondaryButtonCompact/styles/hover_pressed = SubResource("StyleBox_menu_sec_compact_pressed")
+MenuSecondaryButtonCompact/styles/normal = SubResource("StyleBox_menu_sec_compact_empty")
+MenuSecondaryButtonCompact/styles/pressed = SubResource("StyleBox_menu_sec_compact_pressed")
+SettingsPageMargin/base_type = &"MarginContainer"
+SettingsPageMargin/constants/margin_bottom = 16
+SettingsPageMargin/constants/margin_left = 16
+SettingsPageMargin/constants/margin_right = 20
+SettingsPageMargin/constants/margin_top = 12
+VBoxCompact/base_type = &"VBoxContainer"
+VBoxCompact/constants/separation = 10
+VBoxSpacious/base_type = &"VBoxContainer"
+VBoxSpacious/constants/separation = 14
+VBoxStandard/base_type = &"VBoxContainer"
+VBoxStandard/constants/separation = 12

@@ -1,6 +1,7 @@
 ﻿<Project>
   <PropertyGroup>
-    <GFrameworkVersion>4.1.1</GFrameworkVersion>
+    <GFrameworkVersion>5.0.0</GFrameworkVersion>
+    <GFrameworkAnalyzerPreset>GodotGameStrict</GFrameworkAnalyzerPreset>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>

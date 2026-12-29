@@ -17,8 +17,8 @@ using TemplateGame.Presentation;
 namespace TemplateGame.Settings;
 
 /// <summary>
-///     统一系统设置服务：基于 <see cref="GodotSettings" />、<see cref="SettingsSystem" /> 与
-///     <see cref="GodotSettingsRuntime" /> 在单一 <c>user://settings.json</c> 中协调显示、五总线音频、无障碍、
+///     统一系统设置服务：基于 <see cref="GodotSettings" />、<see cref="SettingsModel{TRepository}" /> 与
+///     <see cref="SettingsSystem" /> 在单一 <c>user://settings.json</c> 中协调显示、五总线音频、无障碍、
 ///     快捷键重绑、语言、诊断偏好及派生游戏自定义设置节。
 /// </summary>
 internal sealed partial class GameSettingsService
@@ -35,13 +35,13 @@ internal sealed partial class GameSettingsService
         MuteBusWhenSilent = true, SilentDb = -72f, SilenceLinearThreshold = 0.001f
     };
 
-    private ISettingsModel? _model;
+    private SettingsModel<UnifiedSettingsDataRepository>? _model;
     private SettingsSystem? _system;
-    private GodotSettingsRuntime? _runtime;
     private GodotGraphicsSettings? _graphicsApplicator;
     private GodotInputBindingStore? _liveInputStore;
     private InputRebindOptions _rebindOptions = new();
     private IReadOnlyList<RebindableActionSpec> _rebindableActions = DefaultRebindableActions;
+    private bool _loaded;
     private bool _skipWrites;
     private bool _hasSessionOnlyChanges;
     private bool _lastSaveFailed;
@@ -69,7 +69,7 @@ internal sealed partial class GameSettingsService
         IReadOnlyCollection<InputBindingDescriptor>? extraReservedBindings = null,
         Action<ISettingsModel, DefaultSettingsLocationProvider>? configureCustomSections = null)
     {
-        if (_runtime is null)
+        if (_model is null)
         {
             InitializeModel(
                 storage,
@@ -82,7 +82,12 @@ internal sealed partial class GameSettingsService
                 configureCustomSections);
         }
 
-        await _runtime!.InitializeAsync().ConfigureAwait(true);
+        if (!_loaded)
+        {
+            await LoadDocumentAsync(CancellationToken.None).ConfigureAwait(true);
+            _loaded = true;
+        }
+
         GameText.SetLocale(Gameplay.Language);
         SettingsChanged?.Invoke();
     }
@@ -122,7 +127,7 @@ internal sealed partial class GameSettingsService
     internal async Task ApplyDraftAsync(SettingsDraftSnapshot draft, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (_runtime?.IsAcceptingChanges != true)
+        if (_model?.IsAcceptingChanges != true)
         {
             return;
         }
@@ -138,7 +143,7 @@ internal sealed partial class GameSettingsService
     internal async Task ResetAllToDefaultsAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (_runtime?.IsAcceptingChanges != true)
+        if (_model?.IsAcceptingChanges != true)
         {
             return;
         }
@@ -172,7 +177,7 @@ internal sealed partial class GameSettingsService
 
     internal void SetBusVolumes(bool masterMuted, float masterVol, float musicVol, float sfxVol, float uiVol, float? ambientVol = null)
     {
-        if (_runtime?.IsAcceptingChanges != true)
+        if (_model?.IsAcceptingChanges != true)
         {
             return;
         }
@@ -183,7 +188,7 @@ internal sealed partial class GameSettingsService
 
     internal void SetLanguage(string locale)
     {
-        if (_runtime?.IsAcceptingChanges != true)
+        if (_model?.IsAcceptingChanges != true)
         {
             return;
         }
@@ -195,7 +200,7 @@ internal sealed partial class GameSettingsService
 
     internal void ToggleMasterMuted()
     {
-        if (_runtime?.IsAcceptingChanges != true)
+        if (_model?.IsAcceptingChanges != true)
         {
             return;
         }
@@ -207,7 +212,7 @@ internal sealed partial class GameSettingsService
 
     internal void ToggleFpsCounter()
     {
-        if (_runtime?.IsAcceptingChanges != true)
+        if (_model?.IsAcceptingChanges != true)
         {
             return;
         }
@@ -219,18 +224,18 @@ internal sealed partial class GameSettingsService
     internal void SetApplicationFocused(bool focused) =>
         _model?.GetApplicator<GodotAudioSettings>()?.SetWindowFocused(focused);
 
-    internal Task FlushAsync() => _runtime?.FlushAsync() ?? Task.CompletedTask;
+    internal Task FlushAsync() => _model?.FlushAsync() ?? Task.CompletedTask;
 
     internal async Task<bool> ConfirmShutdownAsync(Func<Task<bool>>? askAllowUnsavedExit = null)
     {
-        if (_runtime is null)
+        if (_model is null)
         {
             return true;
         }
 
         try
         {
-            await _runtime.FlushAsync().ConfigureAwait(true);
+            await _model.FlushAsync().ConfigureAwait(true);
             if (!_hasSessionOnlyChanges && !_lastSaveFailed)
             {
                 return true;
@@ -247,18 +252,20 @@ internal sealed partial class GameSettingsService
 
     internal async ValueTask CloseAsync(bool discardPendingOnFailure = false)
     {
-        if (_runtime is null)
+        if (_model is null)
         {
             return;
         }
 
         if (discardPendingOnFailure)
         {
-            _runtime.DiscardPending();
+            _model.DiscardPending();
         }
 
-        await _runtime.DisposeAsync().ConfigureAwait(true);
-        _runtime = null;
+        await _model.DisposeAsync().ConfigureAwait(true);
+        _model = null;
+        _system = null;
+        _loaded = false;
     }
 
     private void InitializeModel(
@@ -302,7 +309,6 @@ internal sealed partial class GameSettingsService
         ApplyDefaults(model);
         _model = model;
         _system = new SettingsSystem(model, dispatcher: dispatcher);
-        _runtime = new GodotSettingsRuntime(LoadDocumentAsync, SaveDocumentAsync);
     }
 
     private bool ApplyDraftToModel(SettingsDraftSnapshot clamped)
@@ -389,26 +395,17 @@ internal sealed partial class GameSettingsService
         await RequireSystem().ApplyAllAsync(cancellationToken).ConfigureAwait(true);
     }
 
-    private async Task SaveDocumentAsync()
-    {
-        if (!_skipWrites && _system is not null)
-        {
-            await _system.SaveAllAsync().ConfigureAwait(true);
-            _lastSaveFailed = false;
-        }
-    }
-
     private async Task PersistAndNotifyAsync()
     {
         if (_skipWrites)
         {
             _hasSessionOnlyChanges = true;
         }
-        else if (_runtime?.IsAcceptingChanges == true)
+        else if (_model?.IsAcceptingChanges == true)
         {
             try
             {
-                await _runtime.RequestSaveAsync().ConfigureAwait(true);
+                await _model.RequestSaveAsync().ConfigureAwait(true);
                 _lastSaveFailed = false;
             }
             catch (Exception ex)

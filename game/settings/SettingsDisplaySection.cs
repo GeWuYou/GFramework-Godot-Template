@@ -16,21 +16,29 @@ internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : I
     private bool _syncing;
 
     private HBoxContainer _languageRow = null!;
+    private Label _languageLabel = null!;
     private OptionButton _languageOption = null!;
     private HBoxContainer _windowModeRow = null!;
+    private Label _windowModeLabel = null!;
     private OptionButton _windowModeOption = null!;
     private HBoxContainer _resolutionRow = null!;
+    private Label _resolutionLabel = null!;
     private OptionButton _resolutionOption = null!;
     private HBoxContainer _vsyncRow = null!;
+    private Label _vsyncLabel = null!;
     private CheckButton _vsyncToggle = null!;
     private HBoxContainer _maxFpsRow = null!;
+    private Label _maxFpsLabel = null!;
     private OptionButton _maxFpsOption = null!;
     private HBoxContainer _uiScaleRow = null!;
+    private Label _uiScaleLabel = null!;
     private HSlider _uiScaleSlider = null!;
     private Label _uiScaleValueLabel = null!;
     private HBoxContainer _textSizeRow = null!;
+    private Label _textSizeLabel = null!;
     private OptionButton _textSizeOption = null!;
     private HBoxContainer _showFpsRow = null!;
+    private Label _showFpsLabel = null!;
     private CheckButton _showFpsToggle = null!;
 
     public string SectionId => "display";
@@ -93,20 +101,20 @@ internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : I
 
     public void RefreshLocalizedTexts()
     {
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_languageRow, _languageOption, GameText.Tr("l10n.common.settings_language"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_languageRow, _languageLabel, _languageOption, GameText.Tr("l10n.common.settings_language"));
         SettingsSectionUiHelpers.SetOptionTexts(_languageOption, GameText.Tr("l10n.common.lang_zh"), GameText.Tr("l10n.common.lang_en"));
 
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_windowModeRow, _windowModeOption, GameText.Tr("l10n.settings.window_mode"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_windowModeRow, _windowModeLabel, _windowModeOption, GameText.Tr("l10n.settings.window_mode"));
         SettingsSectionUiHelpers.SetOptionTexts(
             _windowModeOption,
             GameText.Tr("l10n.settings.window_mode_windowed"),
             GameText.Tr("l10n.settings.window_mode_borderless"),
             GameText.Tr("l10n.settings.window_mode_fullscreen"));
 
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_resolutionRow, _resolutionOption, GameText.Tr("l10n.settings.resolution"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_vsyncRow, _vsyncToggle, GameText.Tr("l10n.common.settings_vsync"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_resolutionRow, _resolutionLabel, _resolutionOption, GameText.Tr("l10n.settings.resolution"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_vsyncRow, _vsyncLabel, _vsyncToggle, GameText.Tr("l10n.common.settings_vsync"));
 
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_maxFpsRow, _maxFpsOption, GameText.Tr("l10n.settings.max_fps"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_maxFpsRow, _maxFpsLabel, _maxFpsOption, GameText.Tr("l10n.settings.max_fps"));
         SettingsSectionUiHelpers.SetOptionTexts(
             _maxFpsOption,
             GameText.Tr("l10n.settings.fps_unlimited"),
@@ -114,38 +122,38 @@ internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : I
             GameText.Fmt("l10n.settings.fps_cap_value", 120),
             GameText.Fmt("l10n.settings.fps_cap_value", 144));
 
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_uiScaleRow, _uiScaleSlider, GameText.Tr("l10n.settings.ui_scale"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_textSizeRow, _textSizeOption, GameText.Tr("l10n.settings.text_size"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_uiScaleRow, _uiScaleLabel, _uiScaleSlider, GameText.Tr("l10n.settings.ui_scale"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_textSizeRow, _textSizeLabel, _textSizeOption, GameText.Tr("l10n.settings.text_size"));
         SettingsSectionUiHelpers.SetOptionTexts(
             _textSizeOption,
             GameText.Tr("l10n.settings.text_size_standard"),
             GameText.Tr("l10n.settings.text_size_large"),
             GameText.Tr("l10n.settings.text_size_extra_large"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_showFpsRow, _showFpsToggle, GameText.Tr("l10n.common.settings_show_fps"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_showFpsRow, _showFpsLabel, _showFpsToggle, GameText.Tr("l10n.common.settings_show_fps"));
     }
 
     private void BuildWindowRows(VBoxContainer box, SettingsRowFactory rows)
     {
-        (_languageRow, _languageOption) = AddOptionRow(box, rows, "LanguageOption", [string.Empty, string.Empty], OnLanguageSelected);
-        (_windowModeRow, _windowModeOption) = AddOptionRow(box, rows, "WindowModeOption", [string.Empty, string.Empty, string.Empty], OnWindowModeSelected);
+        (_languageRow, _languageLabel, _languageOption) = AddOptionRow(box, rows, "LanguageOption", [string.Empty, string.Empty], OnLanguageSelected);
+        (_windowModeRow, _windowModeLabel, _windowModeOption) = AddOptionRow(box, rows, "WindowModeOption", [string.Empty, string.Empty, string.Empty], OnWindowModeSelected);
 
         var resItems = SettingsDraftSnapshot.SupportedResolutions
             .Select(static r => string.Create(CultureInfo.InvariantCulture, $"{r.X} × {r.Y}"))
             .ToArray();
-        (_resolutionRow, _resolutionOption) = AddOptionRow(box, rows, "ResolutionOption", resItems, _ => NotifyDirty());
+        (_resolutionRow, _resolutionLabel, _resolutionOption) = AddOptionRow(box, rows, "ResolutionOption", resItems, _ => NotifyDirty());
     }
 
     private void BuildRenderingRows(VBoxContainer box, SettingsRowFactory rows)
     {
-        (_vsyncRow, _vsyncToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ => NotifyDirty());
+        (_vsyncRow, _vsyncLabel, _vsyncToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ => NotifyDirty());
         _vsyncToggle.Name = "VSyncToggle";
         box.AddChild(_vsyncRow);
 
         var fpsPlaceholders = new string[SettingsDraftSnapshot.SupportedMaxFps.Count];
         Array.Fill(fpsPlaceholders, string.Empty);
-        (_maxFpsRow, _maxFpsOption) = AddOptionRow(box, rows, "MaxFpsOption", fpsPlaceholders, _ => NotifyDirty());
+        (_maxFpsRow, _maxFpsLabel, _maxFpsOption) = AddOptionRow(box, rows, "MaxFpsOption", fpsPlaceholders, _ => NotifyDirty());
 
-        (_uiScaleRow, _uiScaleSlider, _uiScaleValueLabel) = rows.CreateSliderRow(new SettingsSliderRowSpec(
+        (_uiScaleRow, _uiScaleLabel, _uiScaleSlider, _uiScaleValueLabel) = rows.CreateSliderRow(new SettingsSliderRowSpec(
             Label: string.Empty,
             Min: SettingsDraftSnapshot.MinUiScale,
             Max: SettingsDraftSnapshot.MaxUiScale,
@@ -157,27 +165,27 @@ internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : I
         _uiScaleValueLabel.ThemeTypeVariation = "NumericHudLabel";
         box.AddChild(_uiScaleRow);
 
-        (_textSizeRow, _textSizeOption) = AddOptionRow(box, rows, "TextSizeOption", [string.Empty, string.Empty, string.Empty], _ => NotifyDirty());
+        (_textSizeRow, _textSizeLabel, _textSizeOption) = AddOptionRow(box, rows, "TextSizeOption", [string.Empty, string.Empty, string.Empty], _ => NotifyDirty());
 
-        (_showFpsRow, _showFpsToggle) = rows.CreateToggleRow(string.Empty, initialValue: false, _ => NotifyDirty());
+        (_showFpsRow, _showFpsLabel, _showFpsToggle) = rows.CreateToggleRow(string.Empty, initialValue: false, _ => NotifyDirty());
         _showFpsToggle.Name = "ShowFpsToggle";
         box.AddChild(_showFpsRow);
     }
 
-    private static (HBoxContainer Row, OptionButton Option) AddOptionRow(
+    private static (HBoxContainer Row, Label Label, OptionButton Option) AddOptionRow(
         VBoxContainer parent,
         SettingsRowFactory rows,
         string name,
         IReadOnlyList<string> items,
         Action<int> onSelected)
     {
-        var (row, option) = rows.CreateOptionRow(string.Empty, items, 0, onSelected);
+        var (row, label, option) = rows.CreateOptionRow(string.Empty, items, 0, onSelected);
         option.Name = name;
         option.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         option.ClipText = true;
         option.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         parent.AddChild(row);
-        return (row, option);
+        return (row, label, option);
     }
 
     private void OnLanguageSelected(int index)

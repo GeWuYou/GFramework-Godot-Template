@@ -42,15 +42,22 @@ def _create_fixture(root: Path) -> None:
         ),
         "tests/TemplateGame.Core.Tests/TemplateGame.Core.Tests.csproj": "<Project />\n",
         "tests/TemplateGame.Core.Tests/GameStateTests.cs": "using TemplateGame.Core;\n",
+        "game_tools.toml": (
+            "[project]\n"
+            'name = "TemplateGame"\n'
+            'cache_namespace = "templategame"\n'
+            'solution = "TemplateGame.sln"\n'
+            'game_csproj = "game/TemplateGame.csproj"\n'
+            'core_csproj = "src/TemplateGame.Core/TemplateGame.Core.csproj"\n'
+            'smoke_marker = "TEMPLATE_GAME_SMOKE_PASS"\n'
+            'export_smoke_marker = "TEMPLATE_GAME_EXPORT_OPENING_PASS"\n'
+        ),
         "scripts/dev.py": (
-            'toolchain.CACHE_NAMESPACE = "templategame"\n'
-            'SMOKE_MARKER = "TEMPLATE_GAME_SMOKE_PASS"\n'
-            'EXPORT_OPENING_SMOKE_MARKER = "TEMPLATE_GAME_EXPORT_OPENING_PASS"\n'
-            'SOLUTION = ROOT / "TemplateGame.sln"\n'
+            '"""Thin compatibility wrapper delegating to gft."""\n'
+            'CONFIG_PATH = ROOT / "game_tools.toml"\n'
         ),
         "scripts/rename_project.py": "# rename tool stub containing TemplateGame\n",
         "scripts/tests/test_rename_project.py": "# test stub containing TemplateGame\n",
-        "scripts/gframework_game_tools/toolchain.py": "# vendored file must not be touched\n",
         ".github/workflows/ci.yml": "key: linux-templategame-godot-4.8\npath: ~/.cache/templategame/tools\n",
         ".github/workflows/validate-rename-project.yml": "name: Validate Rename TemplateGame\n",
     }
@@ -131,11 +138,14 @@ class RenameProjectTests(unittest.TestCase):
             state_cs = (root / "src/StarForge.Core/GameState.cs").read_text(encoding="utf-8")
             self.assertIn("namespace StarForge.Core;", state_cs)
             self.assertIn('"star_forge"', state_cs)
-            dev_py = (root / "scripts/dev.py").read_text(encoding="utf-8")
-            self.assertIn('CACHE_NAMESPACE = "starforge"', dev_py)
-            self.assertIn('SMOKE_MARKER = "STARFORGE_SMOKE_PASS"', dev_py)
-            self.assertIn('EXPORT_OPENING_SMOKE_MARKER = "STARFORGE_EXPORT_OPENING_PASS"', dev_py)
-            self.assertIn('ROOT / "StarForge.sln"', dev_py)
+            game_tools_toml = (root / "game_tools.toml").read_text(encoding="utf-8")
+            self.assertIn('name = "StarForge"', game_tools_toml)
+            self.assertIn('cache_namespace = "starforge"', game_tools_toml)
+            self.assertIn('solution = "StarForge.sln"', game_tools_toml)
+            self.assertIn('game_csproj = "game/StarForge.csproj"', game_tools_toml)
+            self.assertIn('core_csproj = "src/StarForge.Core/StarForge.Core.csproj"', game_tools_toml)
+            self.assertIn('smoke_marker = "STARFORGE_SMOKE_PASS"', game_tools_toml)
+            self.assertIn('export_smoke_marker = "STARFORGE_EXPORT_OPENING_PASS"', game_tools_toml)
 
             # Binary file must remain untouched.
             self.assertEqual((root / "game/icon.png").read_bytes(), b"\x89PNG\r\n\x1a\n\x00\x00\x00TemplateGame")
@@ -152,8 +162,6 @@ class RenameProjectTests(unittest.TestCase):
                 if not path.is_file() or path.suffix == ".png":
                     continue
                 rel = path.relative_to(root).as_posix()
-                if rel.startswith("scripts/gframework_game_tools/"):
-                    continue
                 content = path.read_text(encoding="utf-8")
                 for token in forbidden:
                     self.assertNotIn(token, content, f"Residual token {token!r} found in {rel}")
@@ -178,6 +186,7 @@ class RenameProjectTests(unittest.TestCase):
             self.assertIn("nova-quest-linux-nuget-v1-", text)
             self.assertIn("~/.cache/nova-quest/tools", text)
             self.assertIn("nova-quest-linux-godot-4.8", text)
+            self.assertIn("gframework_game_tools-2.0.0-py3-none-any.whl", text)
             self.assertIn("python3 scripts/dev.py check", text)
             # Without --remove-rename-tools, rename tool stays intact.
             self.assertTrue((root / "scripts/rename_project.py").is_file())

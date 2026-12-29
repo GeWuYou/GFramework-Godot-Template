@@ -67,18 +67,11 @@ internal interface ITemplateSettingsSection
 /// </summary>
 internal static class SettingsSectionUiHelpers
 {
-    internal static VBoxContainer CreatePageColumn()
-    {
-        var box = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        box.AddThemeConstantOverride("separation", 12);
-        return box;
-    }
+    internal static VBoxContainer CreatePageColumn() =>
+        new() { ThemeTypeVariation = "VBoxStandard", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 
-    internal static Label GetRowLabel(HBoxContainer row) => row.GetChild<Label>(0);
-
-    internal static void SetRowTextAndTooltip(HBoxContainer row, Control control, string text, string? tooltip = null)
+    internal static void SetRowTextAndTooltip(HBoxContainer row, Label label, Control control, string text, string? tooltip = null)
     {
-        var label = GetRowLabel(row);
         label.Text = text;
         if (tooltip is not null)
         {

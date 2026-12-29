@@ -1,5 +1,6 @@
 using GFramework.Godot.Audio;
 using Godot;
+using TemplateGame.Settings;
 
 namespace TemplateGame.Audio;
 
@@ -150,18 +151,18 @@ public sealed partial class GameAudioService : GodotAudioService
         _ => ClickCueId
     };
 
-    private static GodotAudioServiceOptions CreateOptions() => new()
+    private static GodotAudioServiceOptions CreateOptions()
     {
-        VoiceGroups =
+        var options = GodotAudioServiceOptions.FromBusMap(GameSettingsService.AudioBuses);
+        options.VoiceGroups =
         [
-            new AudioVoiceGroupConfig(AudioVoiceGroups.Interface, 4, "UI"),
-            new AudioVoiceGroupConfig(AudioVoiceGroups.Combat, 6, "SFX"),
-            new AudioVoiceGroupConfig(AmbientPreviewGroup, 2, "Ambient")
-        ],
-        EnableAmbientChannel = true,
-        DefaultCrossfadeSeconds = 0.6f,
-        DefaultStopFadeSeconds = 0.3f,
-        SilentDb = -72f,
-        PitchRngSeed = 0x2468ACE1u
-    };
+            new AudioVoiceGroupConfig(AudioVoiceGroups.Interface, 4, GameSettingsService.AudioBuses.GetPrimaryUiBusName()),
+            new AudioVoiceGroupConfig(AudioVoiceGroups.Combat, 6, GameSettingsService.AudioBuses.GetPrimarySfxBusName()),
+            new AudioVoiceGroupConfig(AmbientPreviewGroup, 2, GameSettingsService.AudioBuses.GetPrimaryAmbientBusName())
+        ];
+        options.DefaultCrossfadeSeconds = 0.6f;
+        options.DefaultStopFadeSeconds = 0.3f;
+        options.PitchRngSeed = 0x2468ACE1u;
+        return options;
+    }
 }

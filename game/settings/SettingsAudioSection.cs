@@ -16,23 +16,30 @@ internal sealed class SettingsAudioSection(
     private bool _syncing;
 
     private HBoxContainer _masterMuteRow = null!;
+    private Label _masterMuteLabel = null!;
     private CheckButton _masterMuteToggle = null!;
     private HBoxContainer _masterRow = null!;
+    private Label _masterLabel = null!;
     private HSlider _masterSlider = null!;
     private Label _masterValueLabel = null!;
     private HBoxContainer _musicRow = null!;
+    private Label _musicLabel = null!;
     private HSlider _musicSlider = null!;
     private Label _musicValueLabel = null!;
     private HBoxContainer _ambientRow = null!;
+    private Label _ambientLabel = null!;
     private HSlider _ambientSlider = null!;
     private Label _ambientValueLabel = null!;
     private HBoxContainer _sfxRow = null!;
+    private Label _sfxLabel = null!;
     private HSlider _sfxSlider = null!;
     private Label _sfxValueLabel = null!;
     private HBoxContainer _uiRow = null!;
+    private Label _uiLabel = null!;
     private HSlider _uiSlider = null!;
     private Label _uiValueLabel = null!;
     private HBoxContainer _muteUnfocusedRow = null!;
+    private Label _muteUnfocusedLabel = null!;
     private CheckButton _muteUnfocusedToggle = null!;
 
     public string SectionId => "audio";
@@ -44,23 +51,23 @@ internal sealed class SettingsAudioSection(
         _markDirty = markDirty;
         var box = SettingsSectionUiHelpers.CreatePageColumn();
 
-        (_masterMuteRow, _masterMuteToggle) = rows.CreateToggleRow(string.Empty, initialValue: false, _ => OnAudioControlChanged());
+        (_masterMuteRow, _masterMuteLabel, _masterMuteToggle) = rows.CreateToggleRow(string.Empty, initialValue: false, _ => OnAudioControlChanged());
         _masterMuteToggle.Name = "MuteToggle";
         box.AddChild(_masterMuteRow);
         box.AddChild(new HSeparator());
 
-        (_masterRow, _masterSlider, _masterValueLabel) = AddVolumeRow(box, rows, "MasterSlider", 100);
-        (_musicRow, _musicSlider, _musicValueLabel) = AddVolumeRow(box, rows, "MusicSlider", 85);
-        (_ambientRow, _ambientSlider, _ambientValueLabel) = AddVolumeRow(box, rows, "AmbientSlider", 85);
-        (_sfxRow, _sfxSlider, _sfxValueLabel) = AddVolumeRow(box, rows, "SfxSlider", 90);
-        (_uiRow, _uiSlider, _uiValueLabel) = AddVolumeRow(box, rows, "UiSlider", 100);
+        (_masterRow, _masterLabel, _masterSlider, _masterValueLabel) = AddVolumeRow(box, rows, "MasterSlider", 100);
+        (_musicRow, _musicLabel, _musicSlider, _musicValueLabel) = AddVolumeRow(box, rows, "MusicSlider", 85);
+        (_ambientRow, _ambientLabel, _ambientSlider, _ambientValueLabel) = AddVolumeRow(box, rows, "AmbientSlider", 85);
+        (_sfxRow, _sfxLabel, _sfxSlider, _sfxValueLabel) = AddVolumeRow(box, rows, "SfxSlider", 90);
+        (_uiRow, _uiLabel, _uiSlider, _uiValueLabel) = AddVolumeRow(box, rows, "UiSlider", 100);
 
         _ambientSlider.DragEnded += _ => TriggerAudition(AudioPreviewChannel.Ambient);
         _sfxSlider.DragEnded += _ => TriggerAudition(AudioPreviewChannel.Sfx);
         _uiSlider.DragEnded += _ => TriggerAudition(AudioPreviewChannel.Ui);
 
         box.AddChild(new HSeparator());
-        (_muteUnfocusedRow, _muteUnfocusedToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
+        (_muteUnfocusedRow, _muteUnfocusedLabel, _muteUnfocusedToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
         {
             if (!_syncing)
             {
@@ -104,26 +111,27 @@ internal sealed class SettingsAudioSection(
 
     public void RefreshLocalizedTexts()
     {
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_masterMuteRow, _masterMuteToggle, GameText.Tr("l10n.common.settings_mute"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_masterRow, _masterSlider, GameText.Tr("l10n.common.settings_master_vol"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_musicRow, _musicSlider, GameText.Tr("l10n.common.settings_music_vol"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_ambientRow, _ambientSlider, GameText.Tr("l10n.settings.ambient_vol"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_sfxRow, _sfxSlider, GameText.Tr("l10n.common.settings_sfx_vol"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_uiRow, _uiSlider, GameText.Tr("l10n.common.settings_ui_vol"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_masterMuteRow, _masterMuteLabel, _masterMuteToggle, GameText.Tr("l10n.common.settings_mute"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_masterRow, _masterLabel, _masterSlider, GameText.Tr("l10n.common.settings_master_vol"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_musicRow, _musicLabel, _musicSlider, GameText.Tr("l10n.common.settings_music_vol"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_ambientRow, _ambientLabel, _ambientSlider, GameText.Tr("l10n.settings.ambient_vol"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_sfxRow, _sfxLabel, _sfxSlider, GameText.Tr("l10n.common.settings_sfx_vol"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_uiRow, _uiLabel, _uiSlider, GameText.Tr("l10n.common.settings_ui_vol"));
         SettingsSectionUiHelpers.SetRowTextAndTooltip(
             _muteUnfocusedRow,
+            _muteUnfocusedLabel,
             _muteUnfocusedToggle,
             GameText.Tr("l10n.settings.mute_unfocused"),
             GameText.Tr("l10n.settings.tip_mute_unfocused"));
     }
 
-    private (HBoxContainer Row, HSlider Slider, Label ValueLabel) AddVolumeRow(
+    private (HBoxContainer Row, Label Label, HSlider Slider, Label ValueLabel) AddVolumeRow(
         VBoxContainer box,
         SettingsRowFactory rows,
         string name,
         int initialPct)
     {
-        var (row, slider, valueLabel) = rows.CreateSliderRow(new SettingsSliderRowSpec(
+        var (row, label, slider, valueLabel) = rows.CreateSliderRow(new SettingsSliderRowSpec(
             Label: string.Empty,
             Min: 0,
             Max: 100,
@@ -134,7 +142,7 @@ internal sealed class SettingsAudioSection(
         slider.Name = name;
         valueLabel.ThemeTypeVariation = "NumericHudLabel";
         box.AddChild(row);
-        return (row, slider, valueLabel);
+        return (row, label, slider, valueLabel);
     }
 
     private void OnAudioControlChanged()

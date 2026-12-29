@@ -127,8 +127,7 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
         };
         center.AddChild(_card);
 
-        var root = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        root.AddThemeConstantOverride("separation", 12);
+        var root = new VBoxContainer { ThemeTypeVariation = "VBoxStandard", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _card.AddChild(root);
 
         _titleLabel = new Label
@@ -140,8 +139,7 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
         root.AddChild(_titleLabel);
         root.AddChild(new HSeparator());
 
-        var buttons = new VBoxContainer { Name = "PauseMainGroup", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        buttons.AddThemeConstantOverride("separation", 10);
+        var buttons = new VBoxContainer { Name = "PauseMainGroup", ThemeTypeVariation = "VBoxCompact", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         root.AddChild(buttons);
 
         _resumeButton = AddMenuButton(buttons, "PauseResumeButton", "PrimaryButton", OnResumePressed);

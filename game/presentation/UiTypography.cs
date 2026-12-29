@@ -59,6 +59,8 @@ public static class UiTypography
         (new StringName("PrimaryButton"), UiFontRole.Body),
         (new StringName("SecondaryButton"), UiFontRole.Body),
         (new StringName("DangerButton"), UiFontRole.Body),
+        (new StringName("MenuSecondaryButton"), UiFontRole.Body),
+        (new StringName("MenuSecondaryButtonCompact"), UiFontRole.Body),
         (new StringName("SegmentedButton"), UiFontRole.Body),
         (new StringName("CompactSecondaryButton"), UiFontRole.Muted),
         (new StringName("TitleLabel"), UiFontRole.Title),

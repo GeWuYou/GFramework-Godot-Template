@@ -27,6 +27,7 @@ public partial class MainMenuNavButton : Button
     private bool _hovered;
     private bool _focused;
     private bool _pressedDown;
+    private readonly Vector2[] _diamondPoints = new Vector2[4];
     private string? _subtitle;
     private Label? _subtitleLabel;
     private GodotButtonFeedback? _feedback;
@@ -150,14 +151,11 @@ public partial class MainMenuNavButton : Button
 
         var center = new Vector2(12f, rect.Size.Y * 0.5f);
         var radius = activePress ? 3.2f : 3.8f;
-        Vector2[] diamond =
-        [
-            center + new Vector2(0f, -radius),
-            center + new Vector2(radius, 0f),
-            center + new Vector2(0f, radius),
-            center + new Vector2(-radius, 0f)
-        ];
-        DrawColoredPolygon(diamond, activePress ? AccentPressed : AccentNormal);
+        _diamondPoints[0] = center + new Vector2(0f, -radius);
+        _diamondPoints[1] = center + new Vector2(radius, 0f);
+        _diamondPoints[2] = center + new Vector2(0f, radius);
+        _diamondPoints[3] = center + new Vector2(-radius, 0f);
+        DrawColoredPolygon(_diamondPoints, activePress ? AccentPressed : AccentNormal);
     }
 
     private void SetHovered(bool hovered)
@@ -209,7 +207,6 @@ public partial class MainMenuNavButton : Button
 
     private void ApplyPrimaryStyles(bool hasSubtitle)
     {
-        ClearSecondaryStyleOverrides();
         ThemeTypeVariation = "PrimaryButton";
 
         if (!hasSubtitle)
@@ -227,70 +224,8 @@ public partial class MainMenuNavButton : Button
         label.Visible = true;
     }
 
-    private void ApplySecondaryOpenStyles()
-    {
-        ThemeTypeVariation = string.Empty;
-        var padY = _compact ? 6f : 8f;
-        var empty = new StyleBoxEmpty
-        {
-            ContentMarginLeft = 24f,
-            ContentMarginTop = padY,
-            ContentMarginRight = 16f,
-            ContentMarginBottom = padY
-        };
-        var hover = CreatePlaqueStyle(
-            new Color(0.118f, 0.149f, 0.212f, 0.80f),
-            new Color(0.39f, 0.54f, 0.76f, 0.56f),
-            padY);
-        var pressed = CreatePlaqueStyle(
-            new Color(0.078f, 0.098f, 0.145f, 0.92f),
-            new Color(0.56f, 0.76f, 0.98f, 0.82f),
-            padY);
-
-        AddThemeStyleboxOverride("normal", empty);
-        AddThemeStyleboxOverride("hover", hover);
-        AddThemeStyleboxOverride("pressed", pressed);
-        AddThemeStyleboxOverride("hover_pressed", pressed);
-        AddThemeStyleboxOverride("disabled", empty);
-
-        AddThemeColorOverride("font_color", new Color(0.84f, 0.89f, 0.96f, 0.92f));
-        AddThemeColorOverride("font_hover_color", Colors.White);
-        AddThemeColorOverride("font_focus_color", new Color(0.95f, 0.98f, 1.0f, 1.0f));
-        AddThemeColorOverride("font_pressed_color", AccentPressed);
-        AddThemeColorOverride("font_disabled_color", new Color(0.52f, 0.57f, 0.66f, 0.62f));
-    }
-
-    private void ClearSecondaryStyleOverrides()
-    {
-        RemoveThemeStyleboxOverride("normal");
-        RemoveThemeStyleboxOverride("hover");
-        RemoveThemeStyleboxOverride("pressed");
-        RemoveThemeStyleboxOverride("hover_pressed");
-        RemoveThemeStyleboxOverride("disabled");
-        RemoveThemeColorOverride("font_color");
-        RemoveThemeColorOverride("font_hover_color");
-        RemoveThemeColorOverride("font_focus_color");
-        RemoveThemeColorOverride("font_pressed_color");
-        RemoveThemeColorOverride("font_disabled_color");
-    }
-
-    private static StyleBoxFlat CreatePlaqueStyle(Color bg, Color border, float padY) => new()
-    {
-        BgColor = bg,
-        BorderColor = border,
-        BorderWidthLeft = 2,
-        BorderWidthTop = 1,
-        BorderWidthRight = 1,
-        BorderWidthBottom = 1,
-        CornerRadiusTopLeft = 4,
-        CornerRadiusTopRight = 4,
-        CornerRadiusBottomRight = 4,
-        CornerRadiusBottomLeft = 4,
-        ContentMarginLeft = 24f,
-        ContentMarginTop = padY,
-        ContentMarginRight = 16f,
-        ContentMarginBottom = padY
-    };
+    private void ApplySecondaryOpenStyles() =>
+        ThemeTypeVariation = _compact ? "MenuSecondaryButtonCompact" : "MenuSecondaryButton";
 
     private Label EnsureSubtitleLabel()
     {
