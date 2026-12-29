@@ -128,19 +128,6 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
             {
                 await _application.StopAsync().ConfigureAwait(true);
             }
-
-            // Detach the auto-wired GodotUiInputBridge on the Godot main thread before
-            // Architecture component teardown runs on a worker continuation.
-            if (GodotObject.IsInstanceValid(host.HostUiRoot) &&
-                host.HostUiRoot.GetNodeOrNull<GodotUiInputBridge>("GodotUiInputBridge") is { } bridge &&
-                GodotObject.IsInstanceValid(bridge))
-            {
-                bridge.GetParent()?.RemoveChild(bridge);
-                if (!bridge.IsQueuedForDeletion())
-                {
-                    bridge.Free();
-                }
-            }
         }));
 
     private void ConfigureUiRootAndBridge()
