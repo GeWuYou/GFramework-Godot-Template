@@ -1,4 +1,4 @@
-using System.Globalization;
+using GFramework.Godot.UI.Settings;
 using Godot;
 using TemplateGame.Audio;
 using TemplateGame.Localization;
@@ -10,59 +10,65 @@ namespace TemplateGame.Settings;
 /// </summary>
 internal sealed class SettingsAudioSection(
     Action<bool, float, float, float, float, float> onPreviewAudio,
-    Action<AudioPreviewChannel> onAuditionChannel) : IGameSettingsSection
+    Action<AudioPreviewChannel> onAuditionChannel) : ITemplateSettingsSection
 {
     private Action _markDirty = static () => { };
     private bool _syncing;
 
+    private HBoxContainer _masterMuteRow = null!;
     private CheckButton _masterMuteToggle = null!;
-    private Label _masterLabel = null!;
+    private HBoxContainer _masterRow = null!;
     private HSlider _masterSlider = null!;
     private Label _masterValueLabel = null!;
-    private Label _musicLabel = null!;
+    private HBoxContainer _musicRow = null!;
     private HSlider _musicSlider = null!;
     private Label _musicValueLabel = null!;
-    private Label _ambientLabel = null!;
+    private HBoxContainer _ambientRow = null!;
     private HSlider _ambientSlider = null!;
     private Label _ambientValueLabel = null!;
-    private Label _sfxLabel = null!;
+    private HBoxContainer _sfxRow = null!;
     private HSlider _sfxSlider = null!;
     private Label _sfxValueLabel = null!;
-    private Label _uiLabel = null!;
+    private HBoxContainer _uiRow = null!;
     private HSlider _uiSlider = null!;
     private Label _uiValueLabel = null!;
+    private HBoxContainer _muteUnfocusedRow = null!;
     private CheckButton _muteUnfocusedToggle = null!;
 
     public string SectionId => "audio";
     public int Order => SettingsSectionOrders.Audio;
     public string ResolveTabTitle() => GameText.Tr("l10n.settings.tab_audio");
 
-    public Control BuildContent(Action markDirty)
+    public Control BuildContent(SettingsRowFactory rows, Action markDirty)
     {
         _markDirty = markDirty;
-        var box = SettingsRowFactory.CreatePageColumn();
+        var box = SettingsSectionUiHelpers.CreatePageColumn();
 
-        _masterMuteToggle = SettingsRowFactory.AddToggleRow(box, "MuteToggle", _ => OnAudioControlChanged());
+        (_masterMuteRow, _masterMuteToggle) = rows.CreateToggleRow(string.Empty, initialValue: false, _ => OnAudioControlChanged());
+        _masterMuteToggle.Name = "MuteToggle";
+        box.AddChild(_masterMuteRow);
         box.AddChild(new HSeparator());
 
-        (_masterLabel, _masterSlider, _masterValueLabel) = AddVolumeRow(box, "MasterSlider", 100);
-        (_musicLabel, _musicSlider, _musicValueLabel) = AddVolumeRow(box, "MusicSlider", 85);
-        (_ambientLabel, _ambientSlider, _ambientValueLabel) = AddVolumeRow(box, "AmbientSlider", 85);
-        (_sfxLabel, _sfxSlider, _sfxValueLabel) = AddVolumeRow(box, "SfxSlider", 90);
-        (_uiLabel, _uiSlider, _uiValueLabel) = AddVolumeRow(box, "UiSlider", 100);
+        (_masterRow, _masterSlider, _masterValueLabel) = AddVolumeRow(box, rows, "MasterSlider", 100);
+        (_musicRow, _musicSlider, _musicValueLabel) = AddVolumeRow(box, rows, "MusicSlider", 85);
+        (_ambientRow, _ambientSlider, _ambientValueLabel) = AddVolumeRow(box, rows, "AmbientSlider", 85);
+        (_sfxRow, _sfxSlider, _sfxValueLabel) = AddVolumeRow(box, rows, "SfxSlider", 90);
+        (_uiRow, _uiSlider, _uiValueLabel) = AddVolumeRow(box, rows, "UiSlider", 100);
 
         _ambientSlider.DragEnded += _ => TriggerAudition(AudioPreviewChannel.Ambient);
         _sfxSlider.DragEnded += _ => TriggerAudition(AudioPreviewChannel.Sfx);
         _uiSlider.DragEnded += _ => TriggerAudition(AudioPreviewChannel.Ui);
 
         box.AddChild(new HSeparator());
-        _muteUnfocusedToggle = SettingsRowFactory.AddToggleRow(box, "MuteUnfocusedToggle", _ =>
+        (_muteUnfocusedRow, _muteUnfocusedToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
         {
             if (!_syncing)
             {
                 _markDirty();
             }
         });
+        _muteUnfocusedToggle.Name = "MuteUnfocusedToggle";
+        box.AddChild(_muteUnfocusedRow);
         return box;
     }
 
@@ -98,28 +104,37 @@ internal sealed class SettingsAudioSection(
 
     public void RefreshLocalizedTexts()
     {
-        _masterMuteToggle.Text = GameText.Tr("l10n.common.settings_mute");
-        _masterLabel.Text = GameText.Tr("l10n.common.settings_master_vol");
-        _musicLabel.Text = GameText.Tr("l10n.common.settings_music_vol");
-        _ambientLabel.Text = GameText.Tr("l10n.settings.ambient_vol");
-        _sfxLabel.Text = GameText.Tr("l10n.common.settings_sfx_vol");
-        _uiLabel.Text = GameText.Tr("l10n.common.settings_ui_vol");
-        _muteUnfocusedToggle.Text = GameText.Tr("l10n.settings.mute_unfocused");
-        _muteUnfocusedToggle.TooltipText = GameText.Tr("l10n.settings.tip_mute_unfocused");
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_masterMuteRow, _masterMuteToggle, GameText.Tr("l10n.common.settings_mute"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_masterRow, _masterSlider, GameText.Tr("l10n.common.settings_master_vol"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_musicRow, _musicSlider, GameText.Tr("l10n.common.settings_music_vol"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_ambientRow, _ambientSlider, GameText.Tr("l10n.settings.ambient_vol"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_sfxRow, _sfxSlider, GameText.Tr("l10n.common.settings_sfx_vol"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_uiRow, _uiSlider, GameText.Tr("l10n.common.settings_ui_vol"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(
+            _muteUnfocusedRow,
+            _muteUnfocusedToggle,
+            GameText.Tr("l10n.settings.mute_unfocused"),
+            GameText.Tr("l10n.settings.tip_mute_unfocused"));
     }
 
-    private (Label Label, HSlider Slider, Label ValueLabel) AddVolumeRow(VBoxContainer box, string name, int initialPct)
+    private (HBoxContainer Row, HSlider Slider, Label ValueLabel) AddVolumeRow(
+        VBoxContainer box,
+        SettingsRowFactory rows,
+        string name,
+        int initialPct)
     {
-        Label valueLabel = null!;
-        var row = SettingsRowFactory.AddSliderRow(box, name, 0, 100, 1, initialPct, raw =>
-        {
-            var pct = (int)Math.Round(raw, MidpointRounding.ToEven);
-            valueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{pct}%");
-            OnAudioControlChanged();
-        });
-        valueLabel = row.ValueLabel;
-        valueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{initialPct}%");
-        return row;
+        var (row, slider, valueLabel) = rows.CreateSliderRow(new SettingsSliderRowSpec(
+            Label: string.Empty,
+            Min: 0,
+            Max: 100,
+            Step: 1,
+            InitialValue: initialPct,
+            OnChanged: _ => OnAudioControlChanged(),
+            ValueFormatter: static v => SettingsRowFactory.FormatPercentage(v / 100.0)));
+        slider.Name = name;
+        valueLabel.ThemeTypeVariation = "NumericHudLabel";
+        box.AddChild(row);
+        return (row, slider, valueLabel);
     }
 
     private void OnAudioControlChanged()
@@ -156,6 +171,6 @@ internal sealed class SettingsAudioSection(
     {
         var pct = Math.Clamp((int)Math.Round(linear * 100f, MidpointRounding.ToEven), 0, 100);
         slider.Value = pct;
-        valueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{pct}%");
+        valueLabel.Text = SettingsRowFactory.FormatPercentage(pct / 100.0);
     }
 }

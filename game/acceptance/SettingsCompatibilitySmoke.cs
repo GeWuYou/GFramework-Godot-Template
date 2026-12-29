@@ -5,6 +5,7 @@ using GFramework.Game.Abstractions.Setting;
 using GFramework.Game.Abstractions.Setting.Data;
 using GFramework.Game.Abstractions.Storage;
 using GFramework.Game.Runtime;
+using GFramework.Game.SourceGenerators.Abstractions;
 using GFramework.Game.Storage;
 using GFramework.Godot.Generated;
 using GFramework.Godot.Input;
@@ -20,9 +21,9 @@ namespace TemplateGame.Acceptance;
 
 /// <summary>
 ///     设置兼容与稳定性自动化冒烟：覆盖旧版配置迁移、非几何修改幂等、快捷键草稿冲突互换与恢复、
-///     损坏读盘保护、写盘失败拦截、自定义扩展节往返、弹窗多页签高度稳定及诊断包（ZIP）导出校验。
+///     损坏读盘保护、写盘失败拦截、源生成自定义扩展节往返、弹窗多页签高度稳定及诊断包（ZIP）导出校验。
 /// </summary>
-internal static class SettingsCompatibilitySmoke
+internal static partial class SettingsCompatibilitySmoke
 {
     internal static async Task VerifyAsync(GameRoot root)
     {
@@ -294,7 +295,7 @@ internal static class SettingsCompatibilitySmoke
 
     private static async Task VerifyModalTabsGuardAndDiagnosticsAsync(GameRoot root)
     {
-        root.OpenSettingsModal();
+        await root.OpenSettingsModalAsync().ConfigureAwait(true);
         await WaitFramesAsync(root, 2).ConfigureAwait(true);
         var modal = root.SettingsModal;
         if (modal.TabCount < 5)
@@ -323,7 +324,7 @@ internal static class SettingsCompatibilitySmoke
             throw new InvalidOperationException("Toggling VSyncToggle must mark draft dirty and enable Save button.");
         }
 
-        root.CloseSettingsModal(revertDraft: true);
+        await root.CloseSettingsModalAsync(revertDraft: true).ConfigureAwait(true);
         await WaitFramesAsync(root, 1).ConfigureAwait(true);
 
         var bundle = root.ExportDiagnosticBundleNow();
@@ -333,7 +334,14 @@ internal static class SettingsCompatibilitySmoke
         }
 
         using var zip = ZipFile.OpenRead(bundle.FilePath);
-        string[] requiredEntries = ["summary.txt", "performance_snapshot.json", "perf_warnings.log", "settings_sanitized.json"];
+        string[] requiredEntries =
+        [
+            "summary.txt",
+            "performance_snapshot.json",
+            "perf_warnings.log",
+            "settings_sanitized.json",
+            "input_bindings_sanitized.json"
+        ];
         foreach (var entryName in requiredEntries)
         {
             if (zip.GetEntry(entryName) is null)
@@ -343,34 +351,10 @@ internal static class SettingsCompatibilitySmoke
         }
     }
 
-    public sealed class SmokeCustomSectionSettings : ISettingsData, ICloneable
+    [GenerateSettingsData]
+    public sealed partial class SmokeCustomSectionSettings : ISettingsData
     {
         public bool CustomFlag { get; set; }
-        public int Version { get; set; } = 1;
-        public DateTime LastModified { get; set; } = DateTime.UtcNow;
-
-        public void Reset()
-        {
-            CustomFlag = false;
-            LastModified = DateTime.UtcNow;
-        }
-
-        public void LoadFrom(ISettingsData source)
-        {
-            if (source is SmokeCustomSectionSettings other)
-            {
-                CustomFlag = other.CustomFlag;
-                Version = other.Version;
-                LastModified = other.LastModified;
-            }
-        }
-
-        public object Clone() => new SmokeCustomSectionSettings
-        {
-            CustomFlag = CustomFlag,
-            Version = Version,
-            LastModified = LastModified
-        };
     }
 
     private sealed class SmokeCustomSectionApplicator(ISettingsModel model) : IResetApplyAbleSettings

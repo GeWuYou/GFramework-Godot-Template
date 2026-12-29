@@ -1,7 +1,8 @@
+using GFramework.Game.Abstractions.UI;
 using GFramework.Game.Setting;
 using GFramework.Godot.Audio;
-using GFramework.Godot.Generated;
 using GFramework.Godot.UI;
+using GFramework.Godot.UI.Settings;
 using Godot;
 using TemplateGame.Audio;
 using TemplateGame.Localization;
@@ -9,26 +10,38 @@ using TemplateGame.Localization;
 namespace TemplateGame.Settings;
 
 /// <summary>
-///     可扩展分类标签式系统设置弹窗：托管标准分类页（显示/音频/无障碍/按键/诊断）与派生游戏自定义页签，
-///     基于 <see cref="SettingsDraftController{TDraft}" /> 提供实时预览、脏态高亮、三态未保存确认守卫与 4 秒恢复默认二次确认。
+///     可扩展分类标签式系统设置弹窗：通过 <see cref="IUiService" /> 保留路由托管，
+///     复用 <see cref="SettingsRowFactory" />、<see cref="GodotRebindRow" />、<see cref="SettingsDraftController{TDraft}" />
+///     与三态 <see cref="GodotConfirmDialog" /> 实现实时预览、脏态高亮、未保存确认守卫与 4 秒恢复默认二次确认。
 /// </summary>
-internal sealed partial class SettingsModal : Control
+internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUiInitialFocus, IGodotUiLifecycle
 {
     private static readonly Vector2 IdealCardSize = new(740f, 596f);
     private const float ViewportMargin = 48f;
     private const float ResetConfirmWindowSeconds = 4.0f;
 
-    private readonly List<IGameSettingsSection> _sections = [];
+    private readonly List<ITemplateSettingsSection> _sections = [];
     private readonly List<Button> _tabButtons = [];
     private readonly List<Control> _tabPages = [];
     private readonly SettingsDraftController<SettingsDraftSnapshot> _draftController = new(
         SettingsDraftEqualityComparer.Instance,
         static snapshot => snapshot.DeepCopy());
+    private readonly SettingsRowFactory _rowFactory = new(new SettingsRowFactoryOptions
+    {
+        LabelMinWidth = 200f,
+        ControlMinWidth = 220f,
+        SliderValueMinWidth = 56f,
+        RowSeparation = 14,
+        RowMinHeight = 36f,
+        SectionHeaderVariation = "SectionLabel"
+    });
 
     private GameSettingsService _settings = null!;
     private GameAudioService _audio = null!;
     private SettingsControlsSection? _controlsSection;
     private SettingsDiagnosticsSection? _diagnosticsSection;
+    private Func<CancellationToken, Task<UiOperationResult>>? _closeRouteAsync;
+    private CancellationTokenSource? _unsavedDialogCts;
     private Viewport? _viewport;
     private PanelContainer _card = null!;
     private Label _titleLabel = null!;
@@ -37,10 +50,10 @@ internal sealed partial class SettingsModal : Control
     private Button _resetAllButton = null!;
     private Button _closeButton = null!;
     private Button _applyButton = null!;
-    private SettingsUnsavedGuard _unsavedGuard = null!;
 
     private bool _built;
     private bool _syncing;
+    private bool _revertDraftOnClose = true;
     private int _activeTab;
     private bool _confirmResetPending;
     private float _confirmResetRemaining;
@@ -53,7 +66,6 @@ internal sealed partial class SettingsModal : Control
     internal int TabCount => _sections.Count;
     internal PanelContainer CardForTest => _card;
     internal Button ApplyButtonForTest => _applyButton;
-    internal SettingsUnsavedGuard UnsavedGuardForTest => _unsavedGuard;
 
     internal event Action? Opened;
     internal event Action? Closed;
@@ -62,7 +74,7 @@ internal sealed partial class SettingsModal : Control
         GameSettingsService settings,
         GameAudioService audio,
         SettingsDiagnosticsActions? diagnosticsActions = null,
-        IEnumerable<IGameSettingsSection>? customSections = null)
+        IEnumerable<ITemplateSettingsSection>? customSections = null)
     {
         _settings = settings;
         _audio = audio;
@@ -79,6 +91,83 @@ internal sealed partial class SettingsModal : Control
         RefreshLocalizedTexts();
         GodotUiAudioBinder.MarkCustomClick(_closeButton);
         GodotUiAudioBinder.AttachTree(this, _audio);
+    }
+
+    internal void BindRouteContext(UiViewContext context) => _closeRouteAsync = context.CloseAsync;
+
+    internal void SetNextCloseRevertDraft(bool revertDraft) => _revertDraftOnClose = revertDraft;
+
+    /// <inheritdoc />
+    public Control? GetInitialFocusControl() =>
+        _tabButtons.Count > 0 ? _tabButtons[Math.Clamp(_activeTab, 0, _tabButtons.Count - 1)] : _closeButton;
+
+    /// <inheritdoc />
+    public Task OpenAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_built)
+        {
+            RegisterDefaultSections(customSections: null);
+            BuildUi();
+        }
+
+        _revertDraftOnClose = true;
+        _draftController.BeginEdit(_settings.CaptureDraft());
+        SyncSectionsFromCurrentDraft();
+        ResetConfirmAllState();
+        SelectTab(0);
+        RefreshLocalizedTexts();
+        UpdateApplyButtonState();
+        ClampCardToViewport();
+        _ = GodotUiMotion.AnimatePopup(_card);
+        Opened?.Invoke();
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public async Task CloseAsync(CancellationToken cancellationToken = default)
+    {
+        CancelAllSectionTransients();
+        ResetConfirmAllState();
+        CancelUnsavedDialog();
+        var shouldRevert = _revertDraftOnClose;
+        _revertDraftOnClose = true;
+        if (shouldRevert && _draftController.HasActiveDraft)
+        {
+            await _draftController.CancelAsync(RevertLivePreviewAsync, cancellationToken).ConfigureAwait(true);
+        }
+
+        Closed?.Invoke();
+    }
+
+    /// <inheritdoc />
+    public Task<bool> HandleActionAsync(UiInputAction action, CancellationToken cancellationToken = default)
+    {
+        if (action != UiInputAction.Cancel)
+        {
+            return Task.FromResult(false);
+        }
+
+        if (_unsavedDialogCts is not null)
+        {
+            CancelUnsavedDialog();
+            return Task.FromResult(true);
+        }
+
+        if (_activeTab >= 0 && _activeTab < _sections.Count && _sections[_activeTab].HandleCancelInput())
+        {
+            _audio.Play(UiCue.Back);
+            return Task.FromResult(true);
+        }
+
+        if (_draftController.HasActiveDraft && _draftController.IsDirty)
+        {
+            _ = ShowUnsavedChangesDialogAsync();
+            return Task.FromResult(true);
+        }
+
+        _audio.Play(UiCue.Back);
+        return Task.FromResult(false);
     }
 
     /// <inheritdoc />
@@ -99,6 +188,7 @@ internal sealed partial class SettingsModal : Control
     /// <inheritdoc />
     public override void _ExitTree()
     {
+        CancelUnsavedDialog();
         GameText.LocaleChanged -= RefreshLocalizedTexts;
         Resized -= ClampCardToViewport;
         if (_viewport is not null && IsInstanceValid(_viewport))
@@ -107,52 +197,6 @@ internal sealed partial class SettingsModal : Control
         }
 
         base._ExitTree();
-    }
-
-    /// <summary>打开系统设置弹窗并开启新的草稿事务。</summary>
-    internal void Open()
-    {
-        if (!_built)
-        {
-            RegisterDefaultSections(customSections: null);
-            BuildUi();
-        }
-
-        _draftController.BeginEdit(_settings.CaptureDraft());
-        SyncSectionsFromCurrentDraft();
-        ResetConfirmAllState();
-        SelectTab(0);
-        RefreshLocalizedTexts();
-        UpdateApplyButtonState();
-
-        if (!Visible)
-        {
-            Visible = true;
-            MoveToFront();
-            ClampCardToViewport();
-            _ = GodotUiMotion.AnimatePopup(_card);
-            Opened?.Invoke();
-        }
-    }
-
-    /// <summary>立即关闭系统设置弹窗（程序化调用跳过未保存确认弹窗并按需回滚实时预览）。</summary>
-    internal void Close(bool revertDraft = true)
-    {
-        if (!Visible)
-        {
-            return;
-        }
-
-        CancelAllSectionTransients();
-        ResetConfirmAllState();
-        _unsavedGuard?.Dismiss();
-        if (revertDraft && _draftController.HasActiveDraft)
-        {
-            _ = _draftController.CancelAsync(RevertLivePreviewAsync);
-        }
-
-        Visible = false;
-        Closed?.Invoke();
     }
 
     /// <summary>切换到指定索引的分类页签。</summary>
@@ -173,42 +217,16 @@ internal sealed partial class SettingsModal : Control
         }
     }
 
-    /// <inheritdoc />
-    public override void _Input(InputEvent @event)
-    {
-        if (!Visible)
-        {
-            return;
-        }
-
-        if (_controlsSection is { IsListening: true } && _controlsSection.TryHandleCaptureInput(@event))
-        {
-            GetViewport()?.SetInputAsHandled();
-            return;
-        }
-
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
-        {
-            return;
-        }
-
-        if (key.IsActionPressed(InputActions.CancelAction) || key.IsActionPressed(InputActions.PauseMenu))
-        {
-            HandleCancelRequested();
-            GetViewport()?.SetInputAsHandled();
-        }
-    }
-
-    private void RegisterDefaultSections(IEnumerable<IGameSettingsSection>? customSections)
+    private void RegisterDefaultSections(IEnumerable<ITemplateSettingsSection>? customSections)
     {
         _sections.Clear();
-        _controlsSection = new SettingsControlsSection(_settings, cue => _audio.Play(cue));
+        _controlsSection = new SettingsControlsSection(_settings, _audio);
         _diagnosticsSection = new SettingsDiagnosticsSection();
 
         _sections.Add(new SettingsDisplaySection(OnPreviewLocale));
         _sections.Add(new SettingsAudioSection(OnPreviewAudio, channel => _audio.PlaySliderPreview(channel)));
-        _sections.Add(new SettingsAccessibilitySection());
         _sections.Add(_controlsSection);
+        _sections.Add(new SettingsAccessibilitySection());
         _sections.Add(_diagnosticsSection);
 
         if (customSections is not null)
@@ -279,50 +297,87 @@ internal sealed partial class SettingsModal : Control
         return Task.CompletedTask;
     }
 
-    private void HandleCancelRequested()
-    {
-        if (_activeTab >= 0 && _activeTab < _sections.Count && _sections[_activeTab].HandleCancelInput())
-        {
-            _audio.Play(UiCue.Back);
-            return;
-        }
-
-        if (_unsavedGuard is { Visible: true })
-        {
-            _unsavedGuard.Dismiss();
-            _audio.Play(UiCue.Back);
-            return;
-        }
-
-        OnCloseButtonPressed();
-    }
-
     private void OnCloseButtonPressed()
     {
         CancelAllSectionTransients();
         if (_draftController.HasActiveDraft && _draftController.IsDirty)
         {
-            _unsavedGuard.Open(OnSaveAndClosePressed, OnDiscardAndClosePressed, () => _audio.Play(UiCue.Back), _audio);
+            _ = ShowUnsavedChangesDialogAsync();
             return;
         }
 
         _audio.Play(UiCue.Back);
-        Close(revertDraft: true);
+        _ = RequestRouteCloseAsync(revertDraft: true);
     }
 
-    private void OnDiscardAndClosePressed()
+    private async Task ShowUnsavedChangesDialogAsync()
     {
-        _audio.Play(UiCue.Back);
-        Close(revertDraft: true);
+        if (_unsavedDialogCts is not null)
+        {
+            return;
+        }
+
+        using var cts = new CancellationTokenSource();
+        _unsavedDialogCts = cts;
+        ConfirmDialogChoice choice;
+        try
+        {
+            var args = new ConfirmDialogArgs(
+                Title: GameText.Tr("l10n.settings.unsaved_title"),
+                Message: GameText.Tr("l10n.settings.unsaved_body"),
+                ConfirmText: GameText.Tr("l10n.settings.unsaved_save_close"),
+                CancelText: GameText.Tr("l10n.settings.unsaved_keep_editing"),
+                IsDestructive: false,
+                SecondaryText: GameText.Tr("l10n.settings.unsaved_discard"));
+            choice = await GodotConfirmDialog.ShowStandaloneAsync(
+                this,
+                args,
+                CreateUnsavedDialogOptions(),
+                cts.Token).ConfigureAwait(true);
+        }
+        finally
+        {
+            if (ReferenceEquals(_unsavedDialogCts, cts))
+            {
+                _unsavedDialogCts = null;
+            }
+        }
+
+        if (choice == ConfirmDialogChoice.Confirmed)
+        {
+            await CommitCurrentDraftAsync().ConfigureAwait(true);
+            await RequestRouteCloseAsync(revertDraft: false).ConfigureAwait(true);
+        }
+        else if (choice == ConfirmDialogChoice.Secondary)
+        {
+            await RequestRouteCloseAsync(revertDraft: true).ConfigureAwait(true);
+        }
     }
 
-    private void OnSaveAndClosePressed() => _ = SaveAndCloseAsync();
-
-    private async Task SaveAndCloseAsync()
+    private void CancelUnsavedDialog()
     {
-        await CommitCurrentDraftAsync().ConfigureAwait(true);
-        _audio.Play(UiCue.Back);
-        Close(revertDraft: false);
+        if (_unsavedDialogCts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _unsavedDialogCts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // 已释放时忽略。
+        }
+    }
+
+    private async Task RequestRouteCloseAsync(bool revertDraft)
+    {
+        _revertDraftOnClose = revertDraft;
+        if (_closeRouteAsync is not null)
+        {
+            _ = await _closeRouteAsync(CancellationToken.None).ConfigureAwait(true);
+        }
     }
 
     private void OnApplyPressed() => _ = CommitCurrentDraftAsync();
@@ -430,27 +485,5 @@ internal sealed partial class SettingsModal : Control
         var dirty = _draftController.HasActiveDraft && (_draftController.IsDirty || _draftController.HasLivePreview);
         _applyButton.Disabled = !dirty;
         _applyButton.ThemeTypeVariation = dirty ? "PrimaryButton" : "SecondaryButton";
-    }
-
-    private void RefreshLocalizedTexts()
-    {
-        if (!_built)
-        {
-            return;
-        }
-
-        _titleLabel.Text = GameText.Tr("l10n.common.settings_title");
-        for (var i = 0; i < _sections.Count; i++)
-        {
-            _tabButtons[i].Text = _sections[i].ResolveTabTitle();
-            _sections[i].RefreshLocalizedTexts();
-        }
-
-        _resetAllButton.Text = _confirmResetPending
-            ? GameText.Tr("l10n.settings.reset_all_confirm")
-            : GameText.Tr("l10n.settings.reset_all");
-        _closeButton.Text = GameText.Tr("l10n.common.btn_close");
-        _applyButton.Text = GameText.Tr("l10n.common.btn_save");
-        _unsavedGuard?.RefreshLocalizedTexts();
     }
 }

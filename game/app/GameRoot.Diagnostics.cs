@@ -22,21 +22,11 @@ public partial class GameRoot
             return new SettingsDiagnosticsExportResult(false, string.Empty, "Diagnostics unavailable.");
         }
 
-        var (exportIndex, previousWatermark) = _diagnostics.Watermark.ReserveNextExport();
-        var entries = CaptureDiagnosticBundleEntries(previousWatermark.LastEngineLogByteOffset, out var currentLogOffset);
-        var res = _diagnostics.ExportBundle("diag", entries, exportIndex, DateTime.UtcNow);
-        if (res.Succeeded)
-        {
-            _ = _diagnostics.Watermark.Commit(exportIndex, DateTime.UtcNow, 0L, 0L, 0L, currentLogOffset);
-        }
-
-        var result = new SettingsDiagnosticsExportResult(res.Succeeded, res.FilePath, res.FileNameOrError);
-        if (result.Succeeded && !IsSmokeMode)
-        {
-            DisplayServer.ClipboardSet(result.FilePath);
-        }
-
-        return result;
+        var res = _diagnostics.ExportBundleWithWatermark(
+            "diag",
+            CaptureCoreDiagnosticEntries(),
+            _performanceMonitor);
+        return FinalizeDiagnosticExport(res);
     }
 
     internal void ExportDiagnosticBundleAsync(Action<SettingsDiagnosticsExportResult> onCompleted)
@@ -47,31 +37,35 @@ public partial class GameRoot
             return;
         }
 
-        var (exportIndex, previousWatermark) = _diagnostics.Watermark.ReserveNextExport();
-        var currentLogOffset = previousWatermark.LastEngineLogByteOffset;
-        _diagnostics.ExportBundleAsync(
-            "diag",
-            () => CaptureDiagnosticBundleEntries(previousWatermark.LastEngineLogByteOffset, out currentLogOffset),
-            res =>
-            {
-                if (res.Succeeded)
-                {
-                    _ = _diagnostics.Watermark.Commit(exportIndex, DateTime.UtcNow, 0L, 0L, 0L, currentLogOffset);
-                }
+        _ = RunDiagnosticBundleExportAsync(onCompleted);
+    }
 
-                var result = new SettingsDiagnosticsExportResult(
-                    res.Succeeded,
-                    res.FilePath,
-                    res.FileNameOrError);
-                if (result.Succeeded && !IsSmokeMode && IsInstanceValid(this))
-                {
-                    DisplayServer.ClipboardSet(result.FilePath);
-                }
+    private async Task RunDiagnosticBundleExportAsync(Action<SettingsDiagnosticsExportResult> onCompleted)
+    {
+        try
+        {
+            var entries = CaptureCoreDiagnosticEntries();
+            var res = await _diagnostics!.ExportBundleWithWatermarkAsync(
+                "diag",
+                entries,
+                _performanceMonitor).ConfigureAwait(true);
+            onCompleted(FinalizeDiagnosticExport(res));
+        }
+        catch (Exception ex)
+        {
+            onCompleted(new SettingsDiagnosticsExportResult(false, string.Empty, ex.Message));
+        }
+    }
 
-                onCompleted(result);
-            },
-            exportIndex,
-            DateTime.UtcNow);
+    private SettingsDiagnosticsExportResult FinalizeDiagnosticExport(GodotDiagnosticExportResult res)
+    {
+        var result = new SettingsDiagnosticsExportResult(res.Succeeded, res.FilePath, res.FileNameOrError);
+        if (result.Succeeded && !IsSmokeMode && IsInstanceValid(this))
+        {
+            DisplayServer.ClipboardSet(result.FilePath);
+        }
+
+        return result;
     }
 
     private void MountDiagnostics()
@@ -128,27 +122,17 @@ public partial class GameRoot
         OpenExportFolder = IsSmokeMode ? null : OpenDiagnosticsFolder
     };
 
-    private IReadOnlyList<DiagnosticBundleEntry> CaptureDiagnosticBundleEntries(
-        long previousLogOffset,
-        out long currentLogOffset)
+    private IReadOnlyList<DiagnosticBundleEntry> CaptureCoreDiagnosticEntries()
     {
         var env = GodotDiagnosticEnvironmentCollector.CollectCurrent();
         var snapshot = _performanceMonitor!.CaptureSnapshotWithEngineGauges();
         var warnings = _performanceMonitor.GetBufferedWarningLines();
         var extra = new List<DiagnosticBundleEntry>
         {
-            new("settings_sanitized.json", Settings.FormatSanitizedJson())
+            new("settings_sanitized.json", Settings.FormatSanitizedJson()),
+            new("input_bindings_sanitized.json", Settings.ExportSanitizedInputBindingsJson())
         };
-        var entries = new List<DiagnosticBundleEntry>(
-            GodotDiagnosticEnvironmentCollector.BuildBundleEntries(env, snapshot, warnings, extra));
-        _diagnostics!.AppendEngineAndRecentSessionEntries(
-            entries,
-            _performanceMonitor,
-            logsDirectoryOverride: null,
-            previousLogByteOffset: previousLogOffset,
-            out currentLogOffset,
-            out _);
-        return entries;
+        return GodotDiagnosticEnvironmentCollector.BuildBundleEntries(env, snapshot, warnings, extra);
     }
 
     private string ResolveDiagnosticsRootPath()

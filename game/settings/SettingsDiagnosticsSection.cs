@@ -1,3 +1,4 @@
+using GFramework.Godot.UI.Settings;
 using Godot;
 using TemplateGame.Localization;
 
@@ -6,7 +7,7 @@ namespace TemplateGame.Settings;
 /// <summary>
 ///     诊断与日志导出设置页签：低开销性能监控开关、自动告警日志开关与一键脱敏诊断包（ZIP）导出卡片。
 /// </summary>
-internal sealed class SettingsDiagnosticsSection : IGameSettingsSection
+internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
 {
     private SettingsDiagnosticsActions? _actions;
     private SettingsDiagnosticsExportResult? _lastResult;
@@ -16,7 +17,9 @@ internal sealed class SettingsDiagnosticsSection : IGameSettingsSection
     private bool _exportInFlight;
 
     private Label _monitoringHeader = null!;
+    private HBoxContainer _perfMonitoringRow = null!;
     private CheckButton _perfMonitoringToggle = null!;
+    private HBoxContainer _perfAutoWarnRow = null!;
     private CheckButton _perfAutoWarnToggle = null!;
     private Label _exportCardTitle = null!;
     private Label _exportCardDesc = null!;
@@ -25,7 +28,7 @@ internal sealed class SettingsDiagnosticsSection : IGameSettingsSection
     private Label _exportStatusLabel = null!;
 
     public string SectionId => "diagnostics";
-    public int Order => SettingsSectionOrders.Diagnostics;
+    public int Order => SettingsSectionOrders.Advanced;
     public string ResolveTabTitle() => GameText.Tr("l10n.settings.tab_diagnostics");
 
     internal void SetActions(SettingsDiagnosticsActions? actions)
@@ -34,13 +37,16 @@ internal sealed class SettingsDiagnosticsSection : IGameSettingsSection
         UpdateActionStates();
     }
 
-    public Control BuildContent(Action markDirty)
+    public Control BuildContent(SettingsRowFactory rows, Action markDirty)
     {
         _markDirty = markDirty;
-        var box = SettingsRowFactory.CreatePageColumn();
+        var box = SettingsSectionUiHelpers.CreatePageColumn();
 
-        _monitoringHeader = SettingsRowFactory.AddSectionHeader(box, "DiagnosticsMonitoringHeader");
-        _perfMonitoringToggle = SettingsRowFactory.AddToggleRow(box, "PerfMonitoringToggle", _ =>
+        _monitoringHeader = rows.CreateSectionHeader(string.Empty);
+        _monitoringHeader.Name = "DiagnosticsMonitoringHeader";
+        box.AddChild(_monitoringHeader);
+
+        (_perfMonitoringRow, _perfMonitoringToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
         {
             UpdateChildStates();
             if (!_syncing)
@@ -48,13 +54,18 @@ internal sealed class SettingsDiagnosticsSection : IGameSettingsSection
                 _markDirty();
             }
         });
-        _perfAutoWarnToggle = SettingsRowFactory.AddToggleRow(box, "PerfAutoLogWarningsToggle", _ =>
+        _perfMonitoringToggle.Name = "PerfMonitoringToggle";
+        box.AddChild(_perfMonitoringRow);
+
+        (_perfAutoWarnRow, _perfAutoWarnToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
         {
             if (!_syncing)
             {
                 _markDirty();
             }
         });
+        _perfAutoWarnToggle.Name = "PerfAutoLogWarningsToggle";
+        box.AddChild(_perfAutoWarnRow);
 
         box.AddChild(new HSeparator());
         box.AddChild(BuildExportCard());
@@ -88,9 +99,13 @@ internal sealed class SettingsDiagnosticsSection : IGameSettingsSection
     public void RefreshLocalizedTexts()
     {
         _monitoringHeader.Text = GameText.Tr("l10n.settings.section_diagnostics");
-        _perfMonitoringToggle.Text = GameText.Tr("l10n.settings.perf_monitoring");
-        _perfMonitoringToggle.TooltipText = GameText.Tr("l10n.settings.tip_perf_monitoring");
-        _perfAutoWarnToggle.Text = GameText.Tr("l10n.settings.perf_auto_warn");
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(
+            _perfMonitoringRow, _perfMonitoringToggle,
+            GameText.Tr("l10n.settings.perf_monitoring"), GameText.Tr("l10n.settings.tip_perf_monitoring"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(
+            _perfAutoWarnRow, _perfAutoWarnToggle,
+            GameText.Tr("l10n.settings.perf_auto_warn"));
+
         _exportCardTitle.Text = GameText.Tr("l10n.settings.diag_export_title");
         _exportCardDesc.Text = GameText.Tr("l10n.settings.diag_export_desc");
         _exportBundleButton.Text = GameText.Tr("l10n.settings.diag_export_btn");

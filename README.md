@@ -1,6 +1,6 @@
 # GFramework-Godot-Template
 
-A modern **Godot 4.8 (.NET)** + **.NET 10** + **GFramework 3.9.0** game template with a strict 3-project architecture, compile-time Roslyn quality gates, deterministic locked NuGet restores, multi-domain `.po` localization, and cross-platform headless/Xvfb verification tooling.
+A modern **Godot 4.8 (.NET)** + **.NET 10** + **GFramework 4.1.0** game template with a strict 3-project architecture, compile-time Roslyn quality gates, deterministic locked NuGet restores, multi-domain `.po` localization, and cross-platform headless/Xvfb verification tooling.
 
 ## Architecture Overview
 
@@ -18,7 +18,7 @@ TemplateGame.sln
 ### Key Guardrails Built In
 
 - **Strict Layer Isolation**: `TemplateGame.Core` enforces `IsAotCompatible=true` and forbids `Godot.*`, `GFramework.Godot.*`, and DI container references (`GF_Arch_001`, `GF_Arch_002`).
-- **Compile-Time Analyzer Gates**: Powered by `GeWuYou.GFramework.Analyzers` (`3.9.0`) and `Meziantou.Analyzer` (`3.0.344`) via `.editorconfig`:
+- **Compile-Time Analyzer Gates**: Powered by `GeWuYou.GFramework.Analyzers` (`4.1.0`), `GeWuYou.GFramework.Game.SourceGenerators` (`4.1.0`), and `Meziantou.Analyzer` (`3.0.344`) via `.editorconfig`:
   - File and method ceilings (`GF_Size_001`–`GF_Size_003`, `MA0051`).
   - Zero runtime reflection / trim-safe serialization (`GF_Reflect_001`, `IL2026`, `IL3050`, `IL2060`, `IL2070`, `IL2075`).
   - Godot UI, input-action, and async lifecycle safety (`GF_Godot_001`, `GF_Godot_002`, `GF_Life_001`–`GF_Life_003`).

@@ -54,7 +54,7 @@ public partial class GameRoot : GodotGameHost
     internal GameApplication Application => _application ?? throw new InvalidOperationException("Application is not attached.");
     internal bool IsSmokeMode => Acceptance.IsIsolated;
 
-    /// <summary>配置窗口标题与命令行验收参数，并启动根宿主。</summary>
+    /// <summary>配置窗口标题、失焦防卡键动作集与命令行验收参数，并启动根宿主。</summary>
     public override void _Ready()
     {
         GetWindow().Title = "TemplateGame"; // l10n-hygiene:ignore
@@ -66,6 +66,8 @@ public partial class GameRoot : GodotGameHost
         }
 
         Acceptance = launch;
+        ReconcileFocusIntervalSeconds = 0.5;
+        HeldActionsToReleaseOnFocusLoss = [new StringName(InputActions.AdvanceTurn)];
         base._Ready();
     }
 
@@ -99,16 +101,15 @@ public partial class GameRoot : GodotGameHost
 
     internal void AttachApplication(GameApplication application) => _application = application;
 
-    internal void OpenSettingsModal() => SettingsModal.Open();
-    internal void CloseSettingsModal(bool revertDraft = true) => SettingsModal.Close(revertDraft);
-    internal void OpenPauseMenu() => PauseMenuModal.Open();
-    internal void ClosePauseMenu() => PauseMenuModal.Close(notifyResume: false);
+    internal Task OpenSettingsModalAsync() => Application.OpenSettingsModalAsync();
+    internal Task CloseSettingsModalAsync(bool revertDraft = true) => Application.CloseSettingsModalAsync(revertDraft);
+    internal Task OpenPauseMenuAsync() => Application.OpenPauseMenuAsync();
+    internal Task ClosePauseMenuAsync() => Application.ClosePauseMenuAsync();
 
-    internal void CloseAllOverlays()
-    {
-        CloseSettingsModal(revertDraft: true);
-        ClosePauseMenu();
-    }
+    internal void OpenSettingsModal() => ObserveUiTask(OpenSettingsModalAsync());
+    internal void CloseSettingsModal(bool revertDraft = true) => ObserveUiTask(CloseSettingsModalAsync(revertDraft));
+    internal void OpenPauseMenu() => ObserveUiTask(OpenPauseMenuAsync());
+    internal void ClosePauseMenu() => ObserveUiTask(ClosePauseMenuAsync());
 
     internal void RequestStartGame() => _ = RequestAction(() => Application.StartGameAsync());
     internal void RequestRestartGame() => _ = RequestAction(() => Application.StartGameAsync());
@@ -137,8 +138,7 @@ public partial class GameRoot : GodotGameHost
         await Settings.LoadAsync(Documents, serializer, dispatcher, GetWindow(), skipWindowGeometry: IsSmokeMode).ConfigureAwait(true);
 
         MountDiagnostics();
-        MountPauseMenuModal();
-        MountSettingsModal();
+        CreateRetainedModals();
         MountFpsOverlay();
 #if DEBUG
         MountDebugConsole();
@@ -233,60 +233,28 @@ public partial class GameRoot : GodotGameHost
                 await _architecture.DestroyAsync().ConfigureAwait(true);
             }
 
+            ReleaseRetainedModal(SettingsModal);
+            ReleaseRetainedModal(PauseMenuModal);
             ShutdownDiagnostics(cleanShutdown: !Lifecycle.HasFailed);
             (Documents as IDisposable)?.Dispose();
             Audio?.Shutdown();
-            if (GodotObject.IsInstanceValid(Audio))
-            {
-                if (Audio.IsInsideTree())
-                {
-                    Audio.QueueFree();
-                }
-                else
-                {
-                    Audio.Free();
-                }
-            }
+            ReleaseOwnedNode(Audio);
         }
     }
 
-    private void MountPauseMenuModal()
+    private void CreateRetainedModals()
     {
-        var layer = new CanvasLayer
-        {
-            Name = "PauseMenuLayer",
-            Layer = 70,
-            ProcessMode = ProcessModeEnum.Always
-        };
-        AddChild(layer);
-
         PauseMenuModal = new PauseMenuModal { Visible = false };
-        layer.AddChild(PauseMenuModal);
         PauseMenuModal.Configure(
             Audio,
-            () => SettingsModal is { IsOpen: true },
-            SyncGameplayPauseState,
             OpenSettingsModal,
             RequestRestartGame,
             RequestReturnMainMenu);
-        PauseMenuModal.OpenStateChanged += _ => SyncGameplayPauseState();
-    }
-
-    private void MountSettingsModal()
-    {
-        var layer = new CanvasLayer
-        {
-            Name = "SettingsModalLayer",
-            Layer = 80,
-            ProcessMode = ProcessModeEnum.Always
-        };
-        AddChild(layer);
 
         SettingsModal = new SettingsModal { Visible = false };
-        layer.AddChild(SettingsModal);
         SettingsModal.Configure(Settings, Audio, CreateDiagnosticsUiActions());
-        SettingsModal.Opened += OnSettingsOverlayStateChanged;
-        SettingsModal.Closed += OnSettingsOverlayStateChanged;
+        SettingsModal.Opened += SyncMainMenuBackdropSuspension;
+        SettingsModal.Closed += SyncMainMenuBackdropSuspension;
     }
 
     private void MountFpsOverlay()
@@ -380,18 +348,6 @@ public partial class GameRoot : GodotGameHost
     }
 #endif
 
-    private void OnSettingsOverlayStateChanged()
-    {
-        SyncGameplayPauseState();
-        SyncMainMenuBackdropSuspension();
-    }
-
-    private void SyncGameplayPauseState()
-    {
-        var paused = (PauseMenuModal is { IsOpen: true }) || (SettingsModal is { IsOpen: true });
-        _application?.Screen?.SetPaused(paused);
-    }
-
     private void SyncMainMenuBackdropSuspension()
     {
         if (UiRoot is null || !GodotObject.IsInstanceValid(UiRoot))
@@ -402,9 +358,16 @@ public partial class GameRoot : GodotGameHost
         var suspended = (SettingsModal is { IsOpen: true }) || !IsApplicationFocused;
         foreach (var child in UiRoot.GetChildren())
         {
-            if (child is MainMenu menu)
+            foreach (var nested in child.GetChildren())
             {
-                menu.SetBackdropSuspended(suspended);
+                if (nested is MainMenu directMenu)
+                {
+                    directMenu.SetBackdropSuspended(suspended);
+                }
+                else if (nested.GetNodeOrNull<MainMenu>("MainMenu") is { } mountedMenu)
+                {
+                    mountedMenu.SetBackdropSuspended(suspended);
+                }
             }
         }
     }
@@ -417,6 +380,55 @@ public partial class GameRoot : GodotGameHost
         }
 
         SyncDiagnosticsMonitorFromSettings();
+    }
+
+    private static void ObserveUiTask(Task task) => _ = RunObservedUiTaskAsync(task);
+
+    private static async Task RunObservedUiTaskAsync(Task task)
+    {
+        try
+        {
+            await task.ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // 取消属于预期控制流。
+        }
+        catch (Exception ex)
+        {
+            GD.PushError($"[GameRoot] UI operation failed: {ex}");
+        }
+    }
+
+    private static void ReleaseRetainedModal(Control? modal)
+    {
+        if (modal is null || !GodotObject.IsInstanceValid(modal))
+        {
+            return;
+        }
+
+        modal.GetParent()?.RemoveChild(modal);
+        if (!modal.IsQueuedForDeletion())
+        {
+            modal.Free();
+        }
+    }
+
+    private static void ReleaseOwnedNode(Node? node)
+    {
+        if (node is null || !GodotObject.IsInstanceValid(node))
+        {
+            return;
+        }
+
+        if (node.IsInsideTree())
+        {
+            node.QueueFree();
+        }
+        else
+        {
+            node.Free();
+        }
     }
 
     private async Task RunAcceptanceAsync()

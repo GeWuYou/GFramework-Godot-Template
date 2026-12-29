@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This document defines the architecture, quality gates, and verification workflows for `TemplateGame` (Godot 4.8 .NET + .NET 10.0.403 + GFramework 3.9.0).
+This document defines the architecture, quality gates, and verification workflows for `TemplateGame` (Godot 4.8 .NET + .NET 10.0.403 + GFramework 4.1.0).
 
 All contributors and AI agents must follow these rules when modifying this repository.
 
@@ -9,9 +9,9 @@ All contributors and AI agents must follow these rules when modifying this repos
 The solution root is `TemplateGame.sln` targeting `net10.0` with SDK `10.0.403` pinned in `global.json`:
 
 - `src/TemplateGame.Core/`: Pure C# domain/simulation/content library (`IsAotCompatible=true`). Must have **zero** dependencies on `Godot.*`, `GFramework.Godot.*`, or DI containers (`GF_Arch_001`). Uses `System.Text.Json` source generation (`TemplateGameJsonContext`) and embedded JSON rules (`Content/Rules/*.json`).
-- `game/`: Godot 4.8 .NET presentation and runtime host (`TemplateGame.csproj`, `project.godot`, `export_presets.cfg`, `app/`, `presentation/`, `localization/`). Owns Godot scenes, UI views, audio/input adapters, localization catalogs (`localization/<locale>/<domain>.po`), and headless smoke entrypoints.
+- `game/`: Godot 4.8 .NET presentation and runtime host (`TemplateGame.csproj`, `project.godot`, `export_presets.cfg`, `app/`, `presentation/`, `settings/`, `localization/`). Uses GFramework 4.1.0 runtime primitives (`GodotGameHost`, `AddGodotGameRuntime(..., wireInputBridge: true)`, `UiService` retained modal routing, `IPauseStackManager` + `GodotPauseHandler`, `GodotConfirmDialog`, `GodotLocalizationService`, `GodotDiagnosticsCoordinator.ExportBundleWithWatermarkAsync`, `SettingsRowFactory`, `GodotRebindRow`, `[GenerateSettingsData]`, and `GameVersionFormatter`).
 - `tests/TemplateGame.Core.Tests/`: NUnit test suite verifying pure domain logic, content loading, and reflection/architecture contracts without requiring the Godot binary.
-- `scripts/`: Python 3.11+ development, export, localization, file-size, and project-instantiation tooling (`dev.py`, `dev_export.py`, `check_file_size.py`, `check_localization.py`, `rename_project.py`, `tests/`). Vendored shared runtime helpers live in `scripts/gframework_game_tools/` (do not edit manually; update via upstream `vendor.py`).
+- `scripts/`: Python 3.11+ development, export, localization, file-size, and project-instantiation tooling (`dev.py`, `dev_export.py`, `check_file_size.py`, `check_localization.py`, `rename_project.py`, `tests/`). Vendored shared runtime helpers (`gframework_game_tools` v1.7.0) live in `scripts/gframework_game_tools/` (do not edit manually; update via upstream `vendor.py`).
 
 ## Compile-Time & Static Quality Gates
 

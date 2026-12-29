@@ -1,4 +1,4 @@
-using System.Globalization;
+using GFramework.Godot.UI.Settings;
 using Godot;
 using TemplateGame.Localization;
 
@@ -7,57 +7,68 @@ namespace TemplateGame.Settings;
 /// <summary>
 ///     无障碍与舒适度设置页签：减少动态、减弱闪烁、震屏强度、高对比度、飘字开关、打字机显影与失焦自动暂停。
 /// </summary>
-internal sealed class SettingsAccessibilitySection : IGameSettingsSection
+internal sealed class SettingsAccessibilitySection : ITemplateSettingsSection
 {
     private Action _markDirty = static () => { };
     private bool _syncing;
 
     private Label _visualHeader = null!;
+    private HBoxContainer _reducedMotionRow = null!;
     private CheckButton _reducedMotionToggle = null!;
+    private HBoxContainer _reducedFlashRow = null!;
     private CheckButton _reducedFlashToggle = null!;
-    private Label _screenShakeLabel = null!;
+    private HBoxContainer _screenShakeRow = null!;
     private HSlider _screenShakeSlider = null!;
     private Label _screenShakeValueLabel = null!;
+    private HBoxContainer _highContrastRow = null!;
     private CheckButton _highContrastToggle = null!;
 
     private Label _behaviorHeader = null!;
+    private HBoxContainer _damageNumbersRow = null!;
     private CheckButton _damageNumbersToggle = null!;
+    private HBoxContainer _typewriterRow = null!;
     private CheckButton _typewriterToggle = null!;
+    private HBoxContainer _autoPauseFocusRow = null!;
     private CheckButton _autoPauseFocusToggle = null!;
 
     public string SectionId => "accessibility";
     public int Order => SettingsSectionOrders.Accessibility;
     public string ResolveTabTitle() => GameText.Tr("l10n.settings.tab_accessibility");
 
-    public Control BuildContent(Action markDirty)
+    public Control BuildContent(SettingsRowFactory rows, Action markDirty)
     {
         _markDirty = markDirty;
-        var box = SettingsRowFactory.CreatePageColumn();
+        var box = SettingsSectionUiHelpers.CreatePageColumn();
 
-        _visualHeader = SettingsRowFactory.AddSectionHeader(box, "AccessibilityVisualHeader");
-        _reducedMotionToggle = SettingsRowFactory.AddToggleRow(box, "ReducedMotionToggle", _ => NotifyDirty());
-        _reducedFlashToggle = SettingsRowFactory.AddToggleRow(box, "ReducedFlashToggle", _ => NotifyDirty());
+        _visualHeader = rows.CreateSectionHeader(string.Empty);
+        _visualHeader.Name = "AccessibilityVisualHeader";
+        box.AddChild(_visualHeader);
 
-        (_screenShakeLabel, _screenShakeSlider, _screenShakeValueLabel) = SettingsRowFactory.AddSliderRow(
-            box,
-            "ScreenShakeSlider",
-            0,
-            100,
-            5,
-            100,
-            val =>
-            {
-                _screenShakeValueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{(int)Math.Round(val, MidpointRounding.ToEven)}%");
-                NotifyDirty();
-            });
+        (_reducedMotionRow, _reducedMotionToggle) = AddToggle(box, rows, "ReducedMotionToggle", false);
+        (_reducedFlashRow, _reducedFlashToggle) = AddToggle(box, rows, "ReducedFlashToggle", false);
 
-        _highContrastToggle = SettingsRowFactory.AddToggleRow(box, "HighContrastToggle", _ => NotifyDirty());
+        (_screenShakeRow, _screenShakeSlider, _screenShakeValueLabel) = rows.CreateSliderRow(new SettingsSliderRowSpec(
+            Label: string.Empty,
+            Min: 0,
+            Max: 100,
+            Step: 5,
+            InitialValue: 100,
+            OnChanged: _ => NotifyDirty(),
+            ValueFormatter: static v => SettingsRowFactory.FormatPercentage(v / 100.0)));
+        _screenShakeSlider.Name = "ScreenShakeSlider";
+        _screenShakeValueLabel.ThemeTypeVariation = "NumericHudLabel";
+        box.AddChild(_screenShakeRow);
+
+        (_highContrastRow, _highContrastToggle) = AddToggle(box, rows, "HighContrastToggle", false);
 
         box.AddChild(new HSeparator());
-        _behaviorHeader = SettingsRowFactory.AddSectionHeader(box, "AccessibilityBehaviorHeader");
-        _damageNumbersToggle = SettingsRowFactory.AddToggleRow(box, "ShowDamageNumbersToggle", _ => NotifyDirty());
-        _typewriterToggle = SettingsRowFactory.AddToggleRow(box, "EnableTypewriterToggle", _ => NotifyDirty());
-        _autoPauseFocusToggle = SettingsRowFactory.AddToggleRow(box, "AutoPauseFocusToggle", _ => NotifyDirty());
+        _behaviorHeader = rows.CreateSectionHeader(string.Empty);
+        _behaviorHeader.Name = "AccessibilityBehaviorHeader";
+        box.AddChild(_behaviorHeader);
+
+        (_damageNumbersRow, _damageNumbersToggle) = AddToggle(box, rows, "ShowDamageNumbersToggle", true);
+        (_typewriterRow, _typewriterToggle) = AddToggle(box, rows, "EnableTypewriterToggle", true);
+        (_autoPauseFocusRow, _autoPauseFocusToggle) = AddToggle(box, rows, "AutoPauseFocusToggle", true);
         return box;
     }
 
@@ -70,7 +81,7 @@ internal sealed class SettingsAccessibilitySection : IGameSettingsSection
             _reducedFlashToggle.ButtonPressed = draft.ReducedFlash;
             var shakePct = Math.Clamp((int)Math.Round(draft.ScreenShakeScale * 100f, MidpointRounding.ToEven), 0, 100);
             _screenShakeSlider.Value = shakePct;
-            _screenShakeValueLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{shakePct}%");
+            _screenShakeValueLabel.Text = SettingsRowFactory.FormatPercentage(shakePct / 100.0);
             _highContrastToggle.ButtonPressed = draft.HighContrast;
             _damageNumbersToggle.ButtonPressed = draft.ShowDamageNumbers;
             _typewriterToggle.ButtonPressed = draft.EnableTypewriterText;
@@ -96,19 +107,35 @@ internal sealed class SettingsAccessibilitySection : IGameSettingsSection
     public void RefreshLocalizedTexts()
     {
         _visualHeader.Text = GameText.Tr("l10n.settings.section_visual_comfort");
-        _reducedMotionToggle.Text = GameText.Tr("l10n.settings.reduced_motion");
-        _reducedMotionToggle.TooltipText = GameText.Tr("l10n.settings.tip_reduced_motion");
-        _reducedFlashToggle.Text = GameText.Tr("l10n.settings.reduced_flash");
-        _reducedFlashToggle.TooltipText = GameText.Tr("l10n.settings.tip_reduced_flash");
-        _screenShakeLabel.Text = GameText.Tr("l10n.settings.screen_shake");
-        _highContrastToggle.Text = GameText.Tr("l10n.settings.high_contrast");
-        _highContrastToggle.TooltipText = GameText.Tr("l10n.settings.tip_high_contrast");
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(
+            _reducedMotionRow, _reducedMotionToggle,
+            GameText.Tr("l10n.settings.reduced_motion"), GameText.Tr("l10n.settings.tip_reduced_motion"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(
+            _reducedFlashRow, _reducedFlashToggle,
+            GameText.Tr("l10n.settings.reduced_flash"), GameText.Tr("l10n.settings.tip_reduced_flash"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_screenShakeRow, _screenShakeSlider, GameText.Tr("l10n.settings.screen_shake"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(
+            _highContrastRow, _highContrastToggle,
+            GameText.Tr("l10n.settings.high_contrast"), GameText.Tr("l10n.settings.tip_high_contrast"));
 
         _behaviorHeader.Text = GameText.Tr("l10n.settings.section_gameplay_assist");
-        _damageNumbersToggle.Text = GameText.Tr("l10n.settings.show_damage_numbers");
-        _typewriterToggle.Text = GameText.Tr("l10n.settings.enable_typewriter");
-        _autoPauseFocusToggle.Text = GameText.Tr("l10n.settings.auto_pause_focus_loss");
-        _autoPauseFocusToggle.TooltipText = GameText.Tr("l10n.settings.tip_auto_pause_focus_loss");
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_damageNumbersRow, _damageNumbersToggle, GameText.Tr("l10n.settings.show_damage_numbers"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_typewriterRow, _typewriterToggle, GameText.Tr("l10n.settings.enable_typewriter"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(
+            _autoPauseFocusRow, _autoPauseFocusToggle,
+            GameText.Tr("l10n.settings.auto_pause_focus_loss"), GameText.Tr("l10n.settings.tip_auto_pause_focus_loss"));
+    }
+
+    private (HBoxContainer Row, CheckButton Toggle) AddToggle(
+        VBoxContainer box,
+        SettingsRowFactory rows,
+        string name,
+        bool initialValue)
+    {
+        var (row, toggle) = rows.CreateToggleRow(string.Empty, initialValue, _ => NotifyDirty());
+        toggle.Name = name;
+        box.AddChild(row);
+        return (row, toggle);
     }
 
     private void NotifyDirty()
