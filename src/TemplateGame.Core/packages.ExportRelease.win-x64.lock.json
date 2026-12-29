@@ -4,15 +4,15 @@
     "net10.0": {
       "GeWuYou.GFramework.Analyzers": {
         "type": "Direct",
-        "requested": "[3.9.0, )",
-        "resolved": "3.9.0",
-        "contentHash": "L+rUCCIC0U88tcKtgTPuIw5/B1KjodNgwsB4cOQZZNTFx1UcmRjr8ueyMxcczv14QxyXh9j3OgMelTPFuOh/JQ=="
+        "requested": "[4.1.0, )",
+        "resolved": "4.1.0",
+        "contentHash": "pjv4n5Og74oBeIvY4+Q42aMItoKz819ttgWWW5w40ub0R00QO4iYaVvsYWgtjaJdbRVPp7+zyX9R+si8ABTbSg=="
       },
       "GeWuYou.GFramework.Gameplay.Common": {
         "type": "Direct",
-        "requested": "[3.9.0, )",
-        "resolved": "3.9.0",
-        "contentHash": "p42LCPIGW5mVndcTiyiVBLSorYmMgeHcr4OU1UA800XPAO1AiUuio10dnY+6ckee0V43/aBNbY+CU384FOcyMA=="
+        "requested": "[4.1.0, )",
+        "resolved": "4.1.0",
+        "contentHash": "g1wa4dfgFMT5a6lAQz3LR2B1DxhrlnZglyZV1/rxqMbgMvGZu3nbGKbX1KTADYA+VuUTVZd3wKp/Z1MqYoI1IA=="
       },
       "Meziantou.Analyzer": {
         "type": "Direct",

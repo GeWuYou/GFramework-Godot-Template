@@ -1,9 +1,11 @@
+using GFramework.Godot.UI;
 using Godot;
+using TemplateGame.Localization;
 
 namespace TemplateGame.Settings;
 
 /// <summary>
-///     <see cref="SettingsModal" /> 的弹窗视觉骨架构建、分类页签挂载与视口自适应尺寸约束分支。
+///     <see cref="SettingsModal" /> 的弹窗视觉骨架构建、分类页签挂载、本地化刷新与视口自适应尺寸约束分支。
 /// </summary>
 internal sealed partial class SettingsModal
 {
@@ -11,17 +13,8 @@ internal sealed partial class SettingsModal
     {
         _built = true;
         Name = "SettingsModal";
-        MouseFilter = MouseFilterEnum.Stop;
+        MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-
-        var dimmer = new ColorRect
-        {
-            Name = "SettingsDimmer",
-            Color = new Color(0.02f, 0.03f, 0.05f, 0.78f),
-            MouseFilter = MouseFilterEnum.Stop
-        };
-        dimmer.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(dimmer);
 
         var center = new CenterContainer { Name = "SettingsCenter", MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -31,7 +24,8 @@ internal sealed partial class SettingsModal
         {
             Name = "SettingsCard",
             ThemeTypeVariation = "PanelElevated",
-            CustomMinimumSize = IdealCardSize
+            CustomMinimumSize = IdealCardSize,
+            MouseFilter = MouseFilterEnum.Stop
         };
         center.AddChild(_card);
 
@@ -62,9 +56,6 @@ internal sealed partial class SettingsModal
 
         BuildTabs();
         BuildFooter(root);
-
-        _unsavedGuard = new SettingsUnsavedGuard();
-        AddChild(_unsavedGuard);
         BindViewportSizing();
     }
 
@@ -88,7 +79,7 @@ internal sealed partial class SettingsModal
             _tabBarRow.AddChild(tabButton);
             _tabButtons.Add(tabButton);
 
-            var page = WrapScrollPage(section.BuildContent(OnSectionDirty), $"SettingsPage_{section.SectionId}");
+            var page = WrapScrollPage(section.BuildContent(_rowFactory, OnSectionDirty), $"SettingsPage_{section.SectionId}");
             _tabBodyPanel.AddChild(page);
             _tabPages.Add(page);
         }
@@ -182,4 +173,42 @@ internal sealed partial class SettingsModal
         _card.CustomMinimumSize = new Vector2(targetW, targetH);
         _tabBodyPanel.CustomMinimumSize = new Vector2(0f, MathF.Max(220f, targetH - 214f));
     }
+
+    private void RefreshLocalizedTexts()
+    {
+        if (!_built)
+        {
+            return;
+        }
+
+        _titleLabel.Text = GameText.Tr("l10n.common.settings_title");
+        for (var i = 0; i < _sections.Count; i++)
+        {
+            _tabButtons[i].Text = _sections[i].ResolveTabTitle();
+            _sections[i].RefreshLocalizedTexts();
+        }
+
+        _resetAllButton.Text = _confirmResetPending
+            ? GameText.Tr("l10n.settings.reset_all_confirm")
+            : GameText.Tr("l10n.settings.reset_all");
+        _closeButton.Text = GameText.Tr("l10n.common.btn_close");
+        _applyButton.Text = GameText.Tr("l10n.common.btn_save");
+    }
+
+    private GodotConfirmDialogOptions CreateUnsavedDialogOptions() => new()
+    {
+        MinWidth = 460f,
+        MaxWidth = 560f,
+        ConfirmDebounceMs = 300,
+        PanelThemeTypeVariation = "PanelElevated",
+        TitleThemeTypeVariation = "SectionLabel",
+        MessageThemeTypeVariation = string.Empty,
+        ConfirmButtonThemeTypeVariation = "PrimaryButton",
+        SecondaryButtonThemeTypeVariation = "DangerButton",
+        CancelButtonThemeTypeVariation = "SecondaryButton",
+        AudioCuePlayer = _audio,
+        OpenCueId = "ui.click",
+        ConfirmCueId = "ui.click",
+        CancelCueId = "ui.back"
+    };
 }

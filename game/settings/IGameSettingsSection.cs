@@ -1,30 +1,7 @@
+using GFramework.Godot.UI.Settings;
 using Godot;
 
 namespace TemplateGame.Settings;
-
-/// <summary>
-///     标准系统设置分类页签排序权重约定；派生游戏可将专属玩法页签挂在 <see cref="Gameplay" />（30）槽位。
-/// </summary>
-public static class SettingsSectionOrders
-{
-    /// <summary>显示与视频页签。</summary>
-    public const int Display = 10;
-
-    /// <summary>音频与总线页签。</summary>
-    public const int Audio = 20;
-
-    /// <summary>预留给派生游戏专属玩法偏好的插槽位置。</summary>
-    public const int Gameplay = 30;
-
-    /// <summary>无障碍与辅助页签。</summary>
-    public const int Accessibility = 40;
-
-    /// <summary>快捷键重绑页签。</summary>
-    public const int Controls = 50;
-
-    /// <summary>性能监控与诊断导出页签。</summary>
-    public const int Diagnostics = 60;
-}
 
 /// <summary>
 ///     可自定义重绑的动作元数据条目。
@@ -50,9 +27,10 @@ internal sealed class SettingsDiagnosticsActions
 }
 
 /// <summary>
-///     可扩展的系统设置分类页签契约：模板内置标准页签与派生游戏专属页签均通过该接口接入 <see cref="SettingsModal" />。
+///     可扩展的系统设置分类页签契约：模板内置标准页签与派生游戏专属页签均通过该接口接入 <see cref="SettingsModal" />，
+///     页签排序复用 <see cref="SettingsSectionOrders" />，行控件构建复用 <see cref="SettingsRowFactory" />。
 /// </summary>
-internal interface IGameSettingsSection
+internal interface ITemplateSettingsSection
 {
     /// <summary>稳定唯一页签标识符（用于节点命名与自动化测试定位）。</summary>
     string SectionId { get; }
@@ -63,8 +41,8 @@ internal interface IGameSettingsSection
     /// <summary>解析当前语言下的页签标题文案。</summary>
     string ResolveTabTitle();
 
-    /// <summary>构造本页签的内容控件树并绑定脏态回调。</summary>
-    Control BuildContent(Action markDirty);
+    /// <summary>使用共享 <see cref="SettingsRowFactory" /> 构造本页签的内容控件树并绑定脏态回调。</summary>
+    Control BuildContent(SettingsRowFactory rows, Action markDirty);
 
     /// <summary>将指定设置草稿同步回本页签控件，不得触发额外脏标记。</summary>
     void SyncFromDraft(SettingsDraftSnapshot draft);
@@ -85,9 +63,9 @@ internal interface IGameSettingsSection
 }
 
 /// <summary>
-///     设置页通用行控件构建辅助器：保持所有分类页统一对齐间距、字号与控件质感，避免重复样板。
+///     针对 <see cref="SettingsRowFactory" /> 的轻量动态本地化与页面容器辅助方法。
 /// </summary>
-internal static class SettingsRowFactory
+internal static class SettingsSectionUiHelpers
 {
     internal static VBoxContainer CreatePageColumn()
     {
@@ -96,102 +74,18 @@ internal static class SettingsRowFactory
         return box;
     }
 
-    internal static Label AddSectionHeader(VBoxContainer parent, string name)
+    internal static Label GetRowLabel(HBoxContainer row) => row.GetChild<Label>(0);
+
+    internal static void SetRowTextAndTooltip(HBoxContainer row, Control control, string text, string? tooltip = null)
     {
-        var label = new Label
+        var label = GetRowLabel(row);
+        label.Text = text;
+        if (tooltip is not null)
         {
-            Name = name,
-            ThemeTypeVariation = "SectionLabel",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
-        };
-        parent.AddChild(label);
-        return label;
-    }
-
-    internal static (Label Label, OptionButton Option) AddOptionRow(
-        VBoxContainer parent,
-        string optionName,
-        Action<long> onSelected)
-    {
-        var row = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        row.AddThemeConstantOverride("separation", 16);
-
-        var label = new Label
-        {
-            CustomMinimumSize = new Vector2(220f, 0f),
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var option = new OptionButton
-        {
-            Name = optionName,
-            SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd,
-            CustomMinimumSize = new Vector2(240f, 34f),
-            ClipText = true,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
-        };
-        option.ItemSelected += idx => onSelected(idx);
-
-        row.AddChild(label);
-        row.AddChild(option);
-        parent.AddChild(row);
-        return (label, option);
-    }
-
-    internal static (Label Label, HSlider Slider, Label ValueLabel) AddSliderRow(
-        VBoxContainer parent,
-        string sliderName,
-        double min,
-        double max,
-        double step,
-        double initialValue,
-        Action<double> onChanged)
-    {
-        var row = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        row.AddThemeConstantOverride("separation", 14);
-
-        var label = new Label
-        {
-            CustomMinimumSize = new Vector2(190f, 0f),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var slider = new HSlider
-        {
-            Name = sliderName,
-            MinValue = min,
-            MaxValue = max,
-            Step = step,
-            Value = initialValue,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
-        };
-        var valueLabel = new Label
-        {
-            CustomMinimumSize = new Vector2(56f, 0f),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-            ThemeTypeVariation = "NumericHudLabel"
-        };
-        slider.ValueChanged += value => onChanged(value);
-
-        row.AddChild(label);
-        row.AddChild(slider);
-        row.AddChild(valueLabel);
-        parent.AddChild(row);
-        return (label, slider, valueLabel);
-    }
-
-    internal static CheckButton AddToggleRow(VBoxContainer parent, string name, Action<bool> onToggled)
-    {
-        var toggle = new CheckButton
-        {
-            Name = name,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        };
-        toggle.Toggled += pressed => onToggled(pressed);
-        parent.AddChild(toggle);
-        return toggle;
+            row.TooltipText = tooltip;
+            label.TooltipText = tooltip;
+            control.TooltipText = tooltip;
+        }
     }
 
     internal static void SetOptionTexts(OptionButton option, params string[] texts)

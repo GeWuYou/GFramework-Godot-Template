@@ -58,10 +58,10 @@ internal static class GameSmoke
         VerifyMainMenuMounted(root);
         await CaptureAsync(root.GetViewport(), Path.Combine(outputDir, "01_main_menu.png")).ConfigureAwait(true);
 
-        root.OpenSettingsModal();
+        await root.OpenSettingsModalAsync().ConfigureAwait(true);
         await WaitFramesAsync(root, 3).ConfigureAwait(true);
         await CaptureAsync(root.GetViewport(), Path.Combine(outputDir, "02_settings_modal.png")).ConfigureAwait(true);
-        root.CloseSettingsModal(revertDraft: true);
+        await root.CloseSettingsModalAsync(revertDraft: true).ConfigureAwait(true);
         await WaitFramesAsync(root, 2).ConfigureAwait(true);
 
         await root.Application.StartGameAsync(seed: 42).ConfigureAwait(true);
@@ -93,14 +93,14 @@ internal static class GameSmoke
 
     private static async Task VerifySettingsModalAsync(GameRoot root)
     {
-        root.OpenSettingsModal();
+        await root.OpenSettingsModalAsync().ConfigureAwait(true);
         await WaitFramesAsync(root, 2).ConfigureAwait(true);
         if (!root.SettingsModal.IsOpen)
         {
             throw new InvalidOperationException("SettingsModal failed to open.");
         }
 
-        root.CloseSettingsModal(revertDraft: true);
+        await root.CloseSettingsModalAsync(revertDraft: true).ConfigureAwait(true);
         await WaitFramesAsync(root, 2).ConfigureAwait(true);
         if (root.SettingsModal.IsOpen)
         {
@@ -172,12 +172,12 @@ internal static class GameSmoke
         await WaitFramesAsync(root, 1).ConfigureAwait(true);
         var zhTitle = title.Text;
 
-        GameText.SetLocale(GameText.EnglishLocale);
+        GameText.SetLocale("en-US");
         await WaitFramesAsync(root, 1).ConfigureAwait(true);
         var enTitle = title.Text;
         if (string.Equals(zhTitle, enTitle, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException($"Locale toggle zh_CN -> en did not update MainMenu Title ('{zhTitle}').");
+            throw new InvalidOperationException($"Locale toggle zh_CN -> en-US did not update MainMenu Title ('{zhTitle}').");
         }
 
         GameText.SetLocale(GameText.DefaultLocale);
@@ -211,25 +211,25 @@ internal static class GameSmoke
             throw new InvalidOperationException($"Expected Turn=2 and Score>0 after 2 advances, got Turn={session.Turn}, Score={session.Score}.");
         }
 
-        root.OpenPauseMenu();
+        await root.OpenPauseMenuAsync().ConfigureAwait(true);
         await WaitFramesAsync(root, 1).ConfigureAwait(true);
-        if (!root.PauseMenuModal.IsOpen || !screen.IsPaused)
+        if (!root.PauseMenuModal.IsOpen || !screen.IsPaused || screen.ProcessMode != Node.ProcessModeEnum.Disabled)
         {
-            throw new InvalidOperationException("PauseMenuModal failed to open or freeze GameplayScreen.");
+            throw new InvalidOperationException("PauseMenuModal failed to open or pause GameplayScreen via GodotPauseHandler.");
         }
 
-        root.OpenSettingsModal();
+        await root.OpenSettingsModalAsync().ConfigureAwait(true);
         await WaitFramesAsync(root, 1).ConfigureAwait(true);
-        root.CloseSettingsModal(revertDraft: true);
+        await root.CloseSettingsModalAsync(revertDraft: true).ConfigureAwait(true);
         await WaitFramesAsync(root, 1).ConfigureAwait(true);
         if (!root.PauseMenuModal.IsOpen || !screen.IsPaused)
         {
             throw new InvalidOperationException("Closing SettingsModal from PauseMenuModal must keep gameplay paused.");
         }
 
-        root.ClosePauseMenu();
+        await root.ClosePauseMenuAsync().ConfigureAwait(true);
         await WaitFramesAsync(root, 1).ConfigureAwait(true);
-        if (root.PauseMenuModal.IsOpen || screen.IsPaused)
+        if (root.PauseMenuModal.IsOpen || screen.IsPaused || screen.ProcessMode == Node.ProcessModeEnum.Disabled)
         {
             throw new InvalidOperationException("Closing PauseMenuModal failed to resume GameplayScreen.");
         }

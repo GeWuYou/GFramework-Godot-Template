@@ -1,5 +1,5 @@
+using GFramework.Game.Abstractions.UI;
 using GFramework.Godot.Audio;
-using GFramework.Godot.Generated;
 using GFramework.Godot.UI;
 using Godot;
 using TemplateGame.Audio;
@@ -8,56 +8,37 @@ using TemplateGame.Localization;
 namespace TemplateGame.Presentation;
 
 /// <summary>
-///     局内 ESC 暂停菜单浮层（Layer 70，<c>ProcessMode = Always</c>，位于系统设置 Layer 80 之下）：
-///     提供「继续游戏 / 系统设置 / 重新开始(二次确认) / 返回主菜单(二次确认)」闭环。
+///     局内 ESC 暂停菜单浮层（通过 <see cref="IUiService" /> 保留路由挂载于 Layer 70，自动推入 <c>PauseGroup.Gameplay</c>）：
+///     提供「继续游戏 / 系统设置 / 重新开始(破坏性二次确认) / 返回主菜单(破坏性二次确认)」闭环。
 /// </summary>
-internal sealed partial class PauseMenuModal : Control
+internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotUiInitialFocus, IGodotUiLifecycle
 {
-    private enum ConfirmKind
-    {
-        None = 0,
-        Restart = 1,
-        ReturnMenu = 2
-    }
-
     private GameAudioService _audio = null!;
-    private Func<bool> _isSettingsOpen = static () => false;
-    private Action _onResume = null!;
     private Action _onOpenSettings = null!;
     private Action _onRestart = null!;
     private Action _onReturnMenu = null!;
+    private Func<CancellationToken, Task<UiOperationResult>>? _closeRouteAsync;
+    private CancellationTokenSource? _confirmDialogCts;
     private bool _built;
-    private ConfirmKind _confirmKind;
 
     private PanelContainer _card = null!;
     private Label _titleLabel = null!;
-    private Label _subtitleLabel = null!;
-    private VBoxContainer _mainGroup = null!;
-    private VBoxContainer _confirmGroup = null!;
     private Button _resumeButton = null!;
     private Button _settingsButton = null!;
     private Button _restartButton = null!;
     private Button _returnMenuButton = null!;
-    private Button _confirmCancelButton = null!;
-    private Button _confirmAcceptButton = null!;
 
     internal PauseMenuModal() => Visible = false;
 
     internal bool IsOpen => Visible;
 
-    internal event Action<bool>? OpenStateChanged;
-
     internal void Configure(
         GameAudioService audio,
-        Func<bool> isSettingsOpen,
-        Action onResume,
         Action onOpenSettings,
         Action onRestart,
         Action onReturnMenu)
     {
         _audio = audio;
-        _isSettingsOpen = isSettingsOpen;
-        _onResume = onResume;
         _onOpenSettings = onOpenSettings;
         _onRestart = onRestart;
         _onReturnMenu = onReturnMenu;
@@ -71,98 +52,67 @@ internal sealed partial class PauseMenuModal : Control
 
         RefreshLocalizedTexts();
         GodotUiAudioBinder.MarkCustomClick(_resumeButton);
-        GodotUiAudioBinder.MarkCustomClick(_confirmCancelButton);
         GodotUiAudioBinder.AttachTree(this, _audio);
     }
 
-    /// <inheritdoc />
-    public override void _ExitTree()
-    {
-        GameText.LocaleChanged -= RefreshLocalizedTexts;
-        base._ExitTree();
-    }
+    internal void BindRouteContext(UiViewContext context) => _closeRouteAsync = context.CloseAsync;
 
-    /// <summary>打开局内暂停菜单并切回主按钮分组。</summary>
-    internal void Open()
+    /// <inheritdoc />
+    public Control? GetInitialFocusControl() => _resumeButton;
+
+    /// <inheritdoc />
+    public Task OpenAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!_built)
         {
             BuildUi();
         }
 
-        _confirmKind = ConfirmKind.None;
-        SyncConfirmView();
         RefreshLocalizedTexts();
-        if (!Visible)
-        {
-            Visible = true;
-            MoveToFront();
-            _ = GodotUiMotion.AnimatePopup(_card);
-            OpenStateChanged?.Invoke(true);
-        }
-
-        _resumeButton.GrabFocus();
-    }
-
-    /// <summary>关闭局内暂停菜单并恢复玩法状态。</summary>
-    internal void Close(bool notifyResume = false)
-    {
-        if (!Visible)
-        {
-            return;
-        }
-
-        _confirmKind = ConfirmKind.None;
-        Visible = false;
-        OpenStateChanged?.Invoke(false);
-        if (notifyResume)
-        {
-            _onResume();
-        }
+        _ = GodotUiMotion.AnimatePopup(_card);
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    public override void _Input(InputEvent @event)
+    public Task CloseAsync(CancellationToken cancellationToken = default)
     {
-        if (!Visible || _isSettingsOpen() || @event is not InputEventKey { Pressed: true, Echo: false } key)
+        CancelConfirmDialog();
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<bool> HandleActionAsync(UiInputAction action, CancellationToken cancellationToken = default)
+    {
+        if (action != UiInputAction.Cancel)
         {
-            return;
+            return Task.FromResult(false);
         }
 
-        if (key.IsActionPressed(InputActions.CancelAction) || key.IsActionPressed(InputActions.PauseMenu))
+        if (_confirmDialogCts is not null)
         {
-            _audio.Play(UiCue.Back);
-            if (_confirmKind != ConfirmKind.None)
-            {
-                _confirmKind = ConfirmKind.None;
-                SyncConfirmView();
-                RefreshLocalizedTexts();
-                _resumeButton.GrabFocus();
-            }
-            else
-            {
-                Close(notifyResume: true);
-            }
-
-            GetViewport()?.SetInputAsHandled();
+            CancelConfirmDialog();
+            return Task.FromResult(true);
         }
+
+        _audio.Play(UiCue.Back);
+        return Task.FromResult(false);
+    }
+
+    /// <inheritdoc />
+    public override void _ExitTree()
+    {
+        CancelConfirmDialog();
+        GameText.LocaleChanged -= RefreshLocalizedTexts;
+        base._ExitTree();
     }
 
     private void BuildUi()
     {
         _built = true;
         Name = "PauseMenuModal";
-        MouseFilter = MouseFilterEnum.Stop;
+        MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-
-        var dimmer = new ColorRect
-        {
-            Name = "PauseDimmer",
-            Color = new Color(0.02f, 0.03f, 0.05f, 0.72f),
-            MouseFilter = MouseFilterEnum.Stop
-        };
-        dimmer.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(dimmer);
 
         var center = new CenterContainer { Name = "PauseCenter", MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -172,7 +122,8 @@ internal sealed partial class PauseMenuModal : Control
         {
             Name = "PauseCard",
             ThemeTypeVariation = "PanelElevated",
-            CustomMinimumSize = new Vector2(400f, 0f)
+            CustomMinimumSize = new Vector2(400f, 0f),
+            MouseFilter = MouseFilterEnum.Stop
         };
         center.AddChild(_card);
 
@@ -187,44 +138,17 @@ internal sealed partial class PauseMenuModal : Control
             ThemeTypeVariation = "TitleLabel"
         };
         root.AddChild(_titleLabel);
-
-        _subtitleLabel = new Label
-        {
-            Name = "PauseSubtitleLabel",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            ThemeTypeVariation = "MutedLabel",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Visible = false
-        };
-        root.AddChild(_subtitleLabel);
         root.AddChild(new HSeparator());
 
-        BuildMainButtons(root);
-        BuildConfirmButtons(root);
-        SyncConfirmView();
-    }
+        var buttons = new VBoxContainer { Name = "PauseMainGroup", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        buttons.AddThemeConstantOverride("separation", 10);
+        root.AddChild(buttons);
 
-    private void BuildMainButtons(VBoxContainer parent)
-    {
-        _mainGroup = new VBoxContainer { Name = "PauseMainGroup", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _mainGroup.AddThemeConstantOverride("separation", 10);
-        parent.AddChild(_mainGroup);
-
-        _resumeButton = AddMenuButton(_mainGroup, "PauseResumeButton", "PrimaryButton", OnResumePressed);
-        _settingsButton = AddMenuButton(_mainGroup, "PauseSettingsButton", "SecondaryButton", () => _onOpenSettings());
-        _mainGroup.AddChild(new HSeparator());
-        _restartButton = AddMenuButton(_mainGroup, "PauseRestartButton", "SecondaryButton", () => EnterConfirm(ConfirmKind.Restart));
-        _returnMenuButton = AddMenuButton(_mainGroup, "PauseReturnMenuButton", "DangerButton", () => EnterConfirm(ConfirmKind.ReturnMenu));
-    }
-
-    private void BuildConfirmButtons(VBoxContainer parent)
-    {
-        _confirmGroup = new VBoxContainer { Name = "PauseConfirmGroup", SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
-        _confirmGroup.AddThemeConstantOverride("separation", 10);
-        parent.AddChild(_confirmGroup);
-
-        _confirmAcceptButton = AddMenuButton(_confirmGroup, "PauseConfirmAcceptButton", "DangerButton", OnConfirmAcceptPressed);
-        _confirmCancelButton = AddMenuButton(_confirmGroup, "PauseConfirmCancelButton", "SecondaryButton", OnConfirmCancelPressed);
+        _resumeButton = AddMenuButton(buttons, "PauseResumeButton", "PrimaryButton", OnResumePressed);
+        _settingsButton = AddMenuButton(buttons, "PauseSettingsButton", "SecondaryButton", () => _onOpenSettings());
+        buttons.AddChild(new HSeparator());
+        _restartButton = AddMenuButton(buttons, "PauseRestartButton", "SecondaryButton", OnRestartPressed);
+        _returnMenuButton = AddMenuButton(buttons, "PauseReturnMenuButton", "DangerButton", OnReturnMenuPressed);
     }
 
     private static Button AddMenuButton(VBoxContainer parent, string name, string variation, Action onPressed)
@@ -244,46 +168,92 @@ internal sealed partial class PauseMenuModal : Control
     private void OnResumePressed()
     {
         _audio.Play(UiCue.Back);
-        Close(notifyResume: true);
+        _ = CloseViaRouteAsync();
     }
 
-    private void EnterConfirm(ConfirmKind kind)
-    {
-        _confirmKind = kind;
-        SyncConfirmView();
-        RefreshLocalizedTexts();
-        _confirmCancelButton.GrabFocus();
-    }
+    private void OnRestartPressed() => _ = ConfirmDestructiveActionAsync(
+        GameText.Tr("l10n.settings.pause_confirm_restart_title"),
+        GameText.Tr("l10n.settings.pause_confirm_restart_body"),
+        _onRestart);
 
-    private void OnConfirmCancelPressed()
-    {
-        _audio.Play(UiCue.Back);
-        _confirmKind = ConfirmKind.None;
-        SyncConfirmView();
-        RefreshLocalizedTexts();
-        _resumeButton.GrabFocus();
-    }
+    private void OnReturnMenuPressed() => _ = ConfirmDestructiveActionAsync(
+        GameText.Tr("l10n.settings.pause_confirm_menu_title"),
+        GameText.Tr("l10n.settings.pause_confirm_menu_body"),
+        _onReturnMenu);
 
-    private void OnConfirmAcceptPressed()
+    private async Task ConfirmDestructiveActionAsync(string title, string message, Action onConfirmed)
     {
-        var kind = _confirmKind;
-        Close(notifyResume: false);
-        if (kind == ConfirmKind.Restart)
+        if (_confirmDialogCts is not null)
         {
-            _onRestart();
+            return;
         }
-        else if (kind == ConfirmKind.ReturnMenu)
+
+        using var cts = new CancellationTokenSource();
+        _confirmDialogCts = cts;
+        ConfirmDialogChoice choice;
+        try
         {
-            _onReturnMenu();
+            var args = new ConfirmDialogArgs(
+                Title: title,
+                Message: message,
+                ConfirmText: GameText.Tr("l10n.settings.pause_confirm_yes"),
+                CancelText: GameText.Tr("l10n.settings.pause_confirm_cancel"),
+                IsDestructive: true);
+            var options = new GodotConfirmDialogOptions
+            {
+                MinWidth = 420f,
+                MaxWidth = 520f,
+                ConfirmDebounceMs = 300,
+                PanelThemeTypeVariation = "PanelElevated",
+                TitleThemeTypeVariation = "SectionLabel",
+                MessageThemeTypeVariation = string.Empty,
+                DestructiveButtonThemeTypeVariation = "DangerButton",
+                CancelButtonThemeTypeVariation = "SecondaryButton",
+                AudioCuePlayer = _audio,
+                OpenCueId = "ui.click",
+                ConfirmCueId = "ui.click",
+                CancelCueId = "ui.back"
+            };
+            choice = await GodotConfirmDialog.ShowStandaloneAsync(this, args, options, cts.Token).ConfigureAwait(true);
+        }
+        finally
+        {
+            if (ReferenceEquals(_confirmDialogCts, cts))
+            {
+                _confirmDialogCts = null;
+            }
+        }
+
+        if (choice == ConfirmDialogChoice.Confirmed)
+        {
+            await CloseViaRouteAsync().ConfigureAwait(true);
+            onConfirmed();
         }
     }
 
-    private void SyncConfirmView()
+    private async Task CloseViaRouteAsync()
     {
-        var confirming = _confirmKind != ConfirmKind.None;
-        _mainGroup.Visible = !confirming;
-        _confirmGroup.Visible = confirming;
-        _subtitleLabel.Visible = confirming;
+        if (_closeRouteAsync is not null)
+        {
+            _ = await _closeRouteAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private void CancelConfirmDialog()
+    {
+        if (_confirmDialogCts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _confirmDialogCts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // 已释放时忽略。
+        }
     }
 
     private void RefreshLocalizedTexts()
@@ -293,24 +263,10 @@ internal sealed partial class PauseMenuModal : Control
             return;
         }
 
-        _titleLabel.Text = _confirmKind switch
-        {
-            ConfirmKind.Restart => GameText.Tr("l10n.settings.pause_confirm_restart_title"),
-            ConfirmKind.ReturnMenu => GameText.Tr("l10n.settings.pause_confirm_menu_title"),
-            _ => GameText.Tr("l10n.settings.pause_title")
-        };
-        _subtitleLabel.Text = _confirmKind switch
-        {
-            ConfirmKind.Restart => GameText.Tr("l10n.settings.pause_confirm_restart_body"),
-            ConfirmKind.ReturnMenu => GameText.Tr("l10n.settings.pause_confirm_menu_body"),
-            _ => string.Empty
-        };
-
+        _titleLabel.Text = GameText.Tr("l10n.settings.pause_title");
         _resumeButton.Text = GameText.Tr("l10n.settings.pause_resume");
         _settingsButton.Text = GameText.Tr("l10n.common.btn_settings");
         _restartButton.Text = GameText.Tr("l10n.settings.pause_restart");
         _returnMenuButton.Text = GameText.Tr("l10n.common.btn_back_menu");
-        _confirmAcceptButton.Text = GameText.Tr("l10n.settings.pause_confirm_yes");
-        _confirmCancelButton.Text = GameText.Tr("l10n.settings.pause_confirm_cancel");
     }
 }

@@ -1,10 +1,12 @@
 using GFramework.Godot.Scene;
+using GFramework.Godot.UI;
 using Godot;
 
 namespace TemplateGame.Presentation;
 
 /// <summary>
-///     顶层场景转场幕布：继承 <see cref="GodotSceneTransitionCurtain" />，在主菜单与玩法场景切换期间提供平滑淡入淡出与输入隔离。
+///     顶层场景转场幕布：继承 <see cref="GodotSceneTransitionCurtain" />，在主菜单与玩法场景切换期间提供平滑淡入淡出、
+///     减少动态适配与输入隔离。
 /// </summary>
 public partial class SceneTransitionOverlay : GodotSceneTransitionCurtain
 {
@@ -30,10 +32,12 @@ public partial class SceneTransitionOverlay : GodotSceneTransitionCurtain
     protected override double HoldSeconds => 0.35;
 
     /// <inheritdoc />
+    protected override bool ReducedMotion => GodotUiMotion.GlobalReducedMotion;
+
+    /// <inheritdoc />
     public override void _Ready()
     {
         Layer = 90;
-        ProcessMode = ProcessModeEnum.Always;
         BuildCurtain();
         BuildHeadingLayer();
     }

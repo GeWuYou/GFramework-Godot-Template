@@ -1,6 +1,8 @@
+using GFramework.Core.Abstractions.Pause;
 using GFramework.Godot.Audio;
 using GFramework.Godot.Generated;
 using GFramework.Godot.Input;
+using GFramework.Godot.Pause;
 using Godot;
 using TemplateGame.Audio;
 using TemplateGame.Core.Session;
@@ -9,8 +11,8 @@ using TemplateGame.Localization;
 namespace TemplateGame.Gameplay;
 
 /// <summary>
-///     最小可玩演示场景：绑定核心 <see cref="GameSession" />，展示回合/分数/生命与事件流，
-///     支持按键推进回合、ESC 局内暂停冻结、打开系统设置与返回主菜单。
+///     最小可玩演示场景：绑定核心 <see cref="GameSession" /> 与 <see cref="IPauseStackManager" /> / <see cref="GodotPauseHandler" />，
+///     展示回合/分数/生命与事件流，支持按键推进回合、ESC 局内暂停冻结、打开系统设置与返回主菜单。
 /// </summary>
 public partial class GameplayScreen : Control
 {
@@ -19,11 +21,12 @@ public partial class GameplayScreen : Control
     private readonly List<string> _recentEvents = [];
     private GameSession? _session;
     private GameAudioService? _audio;
+    private IPauseStackManager? _pauseManager;
+    private IDisposable? _pauseGroupBinding;
     private Action? _onOpenSettings;
     private Action? _onReturnMenu;
     private Action? _onOpenPauseMenu;
     private bool _built;
-    private bool _isPaused;
 
     private Label _headingLabel = null!;
     private Label _statsLabel = null!;
@@ -32,23 +35,36 @@ public partial class GameplayScreen : Control
     private Button _settingsButton = null!;
     private Button _returnMenuButton = null!;
 
-    /// <summary>获取当前玩法场景是否因暂停菜单或设置模态处于冻结状态。</summary>
-    public bool IsPaused => _isPaused;
+    /// <summary>获取当前玩法场景是否因暂停栈（暂停菜单、设置弹窗或场景转场）处于冻结状态。</summary>
+    public bool IsPaused => _pauseManager is not null &&
+        (_pauseManager.IsPaused(PauseGroup.Gameplay) || _pauseManager.IsPaused(PauseGroup.Global));
 
     internal void Configure(
         GameSession session,
         GameAudioService audio,
+        IPauseStackManager pauseManager,
+        GodotPauseHandler pauseHandler,
         Action onOpenSettings,
         Action onReturnMenu,
         Action? onOpenPauseMenu = null)
     {
+        DetachPauseBindings();
+
         _session = session;
         _audio = audio;
+        _pauseManager = pauseManager;
         _onOpenSettings = onOpenSettings;
         _onReturnMenu = onReturnMenu;
         _onOpenPauseMenu = onOpenPauseMenu;
-        _isPaused = false;
         _recentEvents.Clear();
+
+        _pauseGroupBinding = pauseHandler.BindGroup(
+            PauseGroup.Gameplay,
+            this,
+            pausedMode: ProcessModeEnum.Disabled,
+            resumedMode: ProcessModeEnum.Inherit,
+            currentlyPaused: pauseManager.IsPaused(PauseGroup.Gameplay));
+        _pauseManager.OnPauseStateChanged += OnPauseStateChanged;
 
         GameText.LocaleChanged -= RefreshLocalizedTexts;
         GameText.LocaleChanged += RefreshLocalizedTexts;
@@ -78,6 +94,7 @@ public partial class GameplayScreen : Control
     /// <inheritdoc />
     public override void _ExitTree()
     {
+        DetachPauseBindings();
         GameText.LocaleChanged -= RefreshLocalizedTexts;
         base._ExitTree();
     }
@@ -97,7 +114,7 @@ public partial class GameplayScreen : Control
             return;
         }
 
-        if (_isPaused || GodotImeKeyHelper.IsTextInputOrImeActive(GetViewport()))
+        if (IsPaused || GodotImeKeyHelper.IsTextInputOrImeActive(GetViewport()))
         {
             return;
         }
@@ -107,18 +124,6 @@ public partial class GameplayScreen : Control
             OnAdvanceTurnPressed();
             GetViewport()?.SetInputAsHandled();
         }
-    }
-
-    /// <summary>由根宿主在打开或关闭局内暂停/设置浮层时同步冻结或恢复玩法交互。</summary>
-    public void SetPaused(bool paused)
-    {
-        if (_isPaused == paused)
-        {
-            return;
-        }
-
-        _isPaused = paused;
-        SyncPauseControls();
     }
 
     /// <summary>从当前对局会话拉取最新数值与事件并刷新界面展示。</summary>
@@ -140,6 +145,26 @@ public partial class GameplayScreen : Control
 
         _statsLabel.Text = GameText.Fmt("l10n.common.gameplay_stats", _session.Turn, _session.Score, _session.Lives);
         _eventsLabel.Text = _recentEvents.Count == 0 ? "-" : string.Join('\n', _recentEvents);
+    }
+
+    private void OnPauseStateChanged(object? sender, PauseStateChangedEventArgs args)
+    {
+        if (args.Group is PauseGroup.Gameplay or PauseGroup.Global)
+        {
+            SyncPauseControls();
+        }
+    }
+
+    private void DetachPauseBindings()
+    {
+        if (_pauseManager is not null)
+        {
+            _pauseManager.OnPauseStateChanged -= OnPauseStateChanged;
+            _pauseManager = null;
+        }
+
+        _pauseGroupBinding?.Dispose();
+        _pauseGroupBinding = null;
     }
 
     private void BuildUi()
@@ -239,14 +264,15 @@ public partial class GameplayScreen : Control
             return;
         }
 
-        _advanceTurnButton.Disabled = _isPaused;
-        _settingsButton.Disabled = _isPaused;
-        _returnMenuButton.Disabled = _isPaused;
+        var paused = IsPaused;
+        _advanceTurnButton.Disabled = paused;
+        _settingsButton.Disabled = paused;
+        _returnMenuButton.Disabled = paused;
     }
 
     private void OnAdvanceTurnPressed()
     {
-        if (_isPaused || _session is null || !_session.IsActive)
+        if (IsPaused || _session is null || !_session.IsActive)
         {
             return;
         }

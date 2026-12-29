@@ -1,23 +1,30 @@
 using GFramework.Core.Abstractions.Architectures;
+using GFramework.Core.Abstractions.Localization;
+using GFramework.Core.Abstractions.Pause;
 using GFramework.Core.Architectures;
 using GFramework.Game.Abstractions.Runtime;
 using GFramework.Game.Abstractions.Scene;
 using GFramework.Game.Abstractions.UI;
 using GFramework.Game.Data;
+using GFramework.Game.Runtime;
 using GFramework.Game.UI;
 using GFramework.Godot.Host;
+using GFramework.Godot.Localization;
+using GFramework.Godot.Pause;
 using GFramework.Godot.Scene;
 using GFramework.Godot.UI;
+using Godot;
 using Microsoft.Extensions.DependencyInjection;
 using TemplateGame.Core.Content;
 using TemplateGame.Core.Session;
 using TemplateGame.Gameplay;
+using TemplateGame.Localization;
 using TemplateGame.Menu;
 
 namespace TemplateGame.App;
 
 /// <summary>
-///     单一组合根：注册 GFramework DI 服务、UI 路由、场景工厂与转场协调器（零 Autoload）。
+///     单一组合根：注册 GFramework DI 服务、本地化、暂停处理器、UI 保留路由、场景工厂与带暂停锁的转场协调器（零 Autoload）。
 /// </summary>
 internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher) : Architecture, IAsyncArchitectureHost
 {
@@ -28,8 +35,18 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
         services.AddSingleton(host);
         services.AddSingleton(host.Audio);
         services.AddSingleton(host.Settings);
+        services.AddSingleton<ILocalizationService>(GameText.Service);
+        services.AddSingleton(GameText.Service);
         services.AddSingleton(_ => new GameSession(GameCatalog.Default));
         services.AddDocumentStorage(host.Documents);
+        services.AddSingleton(_ => new GodotPauseHandler(host.GetTree()));
+
+        services.AddSceneTransitionCoordinator(
+            host.Transition,
+            defaultSkipAnimation: host.IsSmokeMode,
+            dispatcher: dispatcher,
+            pauseDuringTransition: true,
+            pauseGroup: PauseGroup.Gameplay);
 
         services.AddGodotGameRuntime(
             dispatcher,
@@ -38,7 +55,8 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
             CreateSceneFactory(),
             host,
             host.Transition,
-            skipAnimation: host.IsSmokeMode);
+            skipAnimation: host.IsSmokeMode,
+            wireInputBridge: true);
 
         services.AddSingleton(provider => new GameApplication(
             provider.GetRequiredService<GameSession>(),
@@ -46,7 +64,7 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
             provider.GetRequiredService<IUiService>(),
             provider.GetRequiredService<ISceneTransitionCoordinator>(),
             host.Transition,
-            host.CloseAllOverlays));
+            host.SettingsModal));
     }
 
     private UiRegistry CreateRoutes()
@@ -60,6 +78,14 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
                 host.OpenSettingsModal,
                 host.RequestQuit);
         });
+        routes.RegisterGodotRetained(
+            GameApplication.PauseMenuRoute,
+            host.PauseMenuModal,
+            host.PauseMenuModal.BindRouteContext);
+        routes.RegisterGodotRetained(
+            GameApplication.SettingsModalRoute,
+            host.SettingsModal,
+            host.SettingsModal.BindRouteContext);
         return routes;
     }
 
@@ -72,9 +98,13 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
             screen =>
             {
                 var app = _application ?? throw new InvalidOperationException("GameApplication is not attached.");
+                var pauseManager = Services.GetRequiredService<IPauseStackManager>();
+                var pauseHandler = Services.GetRequiredService<GodotPauseHandler>();
                 screen.Configure(
                     app.Session,
                     host.Audio,
+                    pauseManager,
+                    pauseHandler,
                     host.OpenSettingsModal,
                     host.RequestReturnMainMenu,
                     host.OpenPauseMenu);
@@ -87,9 +117,54 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
         {
             _application = Services.GetRequiredService<GameApplication>();
             host.AttachApplication(_application);
+            ConfigureUiRootAndBridge();
             await _application.StartAsync().ConfigureAwait(true);
         }, cancellationToken));
 
     protected override ValueTask OnStoppingAsync() =>
-        new(dispatcher.InvokeAsync(() => _application?.StopAsync() ?? Task.CompletedTask));
+        new(dispatcher.InvokeAsync(async () =>
+        {
+            if (_application is not null)
+            {
+                await _application.StopAsync().ConfigureAwait(true);
+            }
+
+            // Detach the auto-wired GodotUiInputBridge on the Godot main thread before
+            // Architecture component teardown runs on a worker continuation.
+            if (GodotObject.IsInstanceValid(host.HostUiRoot) &&
+                host.HostUiRoot.GetNodeOrNull<GodotUiInputBridge>("GodotUiInputBridge") is { } bridge &&
+                GodotObject.IsInstanceValid(bridge))
+            {
+                bridge.GetParent()?.RemoveChild(bridge);
+                if (!bridge.IsQueuedForDeletion())
+                {
+                    bridge.Free();
+                }
+            }
+        }));
+
+    private void ConfigureUiRootAndBridge()
+    {
+        host.HostUiRoot.ConfigureRouteScrim(
+            GameApplication.PauseMenuRoute.Key,
+            scrimColor: new Color(0.02f, 0.03f, 0.05f, 0.72f),
+            dismissOnClick: false,
+            enabled: true);
+        host.HostUiRoot.ConfigureRouteScrim(
+            GameApplication.SettingsModalRoute.Key,
+            scrimColor: new Color(0.02f, 0.03f, 0.05f, 0.78f),
+            dismissOnClick: false,
+            enabled: true);
+
+        if (host.HostUiRoot.GetNodeOrNull<GodotUiInputBridge>("GodotUiInputBridge") is { } bridge)
+        {
+            bridge.UnhandledCancelAsync = async () =>
+            {
+                if (_application?.Screen is not null && !host.PauseMenuModal.IsOpen && !host.SettingsModal.IsOpen)
+                {
+                    await _application.OpenPauseMenuAsync().ConfigureAwait(true);
+                }
+            };
+        }
+    }
 }

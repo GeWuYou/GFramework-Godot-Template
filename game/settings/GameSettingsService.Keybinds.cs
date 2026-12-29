@@ -34,6 +34,21 @@ internal sealed partial class GameSettingsService
         return draft;
     }
 
+    internal InputBindingDraft CreateInputBindingDraft(IEnumerable<KeyValuePair<string, InputBindingDescriptor>> overrides)
+    {
+        var defaults = BuildDefaultBindingSnapshot();
+        var working = new InputBindingStore(defaults, _rebindOptions);
+        working.ApplyOverrides(new Dictionary<string, InputBindingDescriptor>(overrides, StringComparer.Ordinal));
+        return new InputBindingDraft(defaults, working.ExportSnapshot(), _rebindOptions);
+    }
+
+    internal string ExportSanitizedInputBindingsJson()
+    {
+        var allowed = _rebindableActions.Select(static spec => spec.ActionName).ToHashSet(StringComparer.Ordinal);
+        IInputBindingStore store = (IInputBindingStore?)_liveInputStore ?? CreateDraftBindingStore(InputBindings.Overrides);
+        return store.ExportSanitizedJson(indented: true, allowedActions: allowed);
+    }
+
     internal string GetActionKeyLabel(string actionName)
     {
         if (InputBindings.Overrides.TryGetValue(actionName, out var bound))

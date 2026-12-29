@@ -1,6 +1,6 @@
 ﻿<Project>
   <PropertyGroup>
-    <GFrameworkVersion>3.9.0</GFrameworkVersion>
+    <GFrameworkVersion>4.1.0</GFrameworkVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
