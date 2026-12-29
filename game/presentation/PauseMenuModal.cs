@@ -1,5 +1,6 @@
 using GFramework.Game.Abstractions.UI;
 using GFramework.Godot.Audio;
+using GFramework.Godot.Generated;
 using GFramework.Godot.UI;
 using Godot;
 using TemplateGame.Audio;
@@ -170,13 +171,13 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
     }
 
     private void OnRestartPressed() => _ = ConfirmDestructiveActionAsync(
-        GameText.Tr("l10n.settings.pause_confirm_restart_title"),
-        GameText.Tr("l10n.settings.pause_confirm_restart_body"),
+        GameText.Tr(LocalizationKeys.L10n.SettingsPauseConfirmRestartTitle),
+        GameText.Tr(LocalizationKeys.L10n.SettingsPauseConfirmRestartBody),
         _onRestart);
 
     private void OnReturnMenuPressed() => _ = ConfirmDestructiveActionAsync(
-        GameText.Tr("l10n.settings.pause_confirm_menu_title"),
-        GameText.Tr("l10n.settings.pause_confirm_menu_body"),
+        GameText.Tr(LocalizationKeys.L10n.SettingsPauseConfirmMenuTitle),
+        GameText.Tr(LocalizationKeys.L10n.SettingsPauseConfirmMenuBody),
         _onReturnMenu);
 
     private async Task ConfirmDestructiveActionAsync(string title, string message, Action onConfirmed)
@@ -194,8 +195,8 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
             var args = new ConfirmDialogArgs(
                 Title: title,
                 Message: message,
-                ConfirmText: GameText.Tr("l10n.settings.pause_confirm_yes"),
-                CancelText: GameText.Tr("l10n.settings.pause_confirm_cancel"),
+                ConfirmText: GameText.Tr(LocalizationKeys.L10n.SettingsPauseConfirmYes),
+                CancelText: GameText.Tr(LocalizationKeys.L10n.SettingsPauseConfirmCancel),
                 IsDestructive: true);
             var options = new GodotConfirmDialogOptions
             {
@@ -261,10 +262,10 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
             return;
         }
 
-        _titleLabel.Text = GameText.Tr("l10n.settings.pause_title");
-        _resumeButton.Text = GameText.Tr("l10n.settings.pause_resume");
-        _settingsButton.Text = GameText.Tr("l10n.common.btn_settings");
-        _restartButton.Text = GameText.Tr("l10n.settings.pause_restart");
-        _returnMenuButton.Text = GameText.Tr("l10n.common.btn_back_menu");
+        _titleLabel.Text = GameText.Tr(LocalizationKeys.L10n.SettingsPauseTitle);
+        _resumeButton.Text = GameText.Tr(LocalizationKeys.L10n.SettingsPauseResume);
+        _settingsButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnSettings);
+        _restartButton.Text = GameText.Tr(LocalizationKeys.L10n.SettingsPauseRestart);
+        _returnMenuButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnBackMenu);
     }
 }

@@ -1,6 +1,7 @@
 using GFramework.Game.Abstractions.Input;
 using GFramework.Game.Input;
 using GFramework.Godot.Audio;
+using GFramework.Godot.Generated;
 using GFramework.Godot.UI.Settings;
 using Godot;
 using TemplateGame.Audio;
@@ -29,7 +30,7 @@ internal sealed class SettingsControlsSection(
 
     public string SectionId => "controls";
     public int Order => SettingsSectionOrders.Controls;
-    public string ResolveTabTitle() => GameText.Tr("l10n.settings.tab_controls");
+    public string ResolveTabTitle() => GameText.Tr(LocalizationKeys.L10n.SettingsTabControls);
     internal bool IsListening => _rebindRows.Exists(static row => row.IsListening);
 
     public Control BuildContent(SettingsRowFactory rows, Action markDirty)
@@ -97,8 +98,8 @@ internal sealed class SettingsControlsSection(
 
     public void RefreshLocalizedTexts()
     {
-        _headerTitle.Text = GameText.Tr("l10n.settings.controls_header");
-        _resetButton.Text = GameText.Tr("l10n.settings.controls_reset");
+        _headerTitle.Text = GameText.Tr(LocalizationKeys.L10n.SettingsControlsHeader);
+        _resetButton.Text = GameText.Tr(LocalizationKeys.L10n.SettingsControlsReset);
         if (!string.Equals(_builtLocale, GameText.CurrentLocale, StringComparison.Ordinal))
         {
             RebuildRebindRows();
@@ -138,8 +139,8 @@ internal sealed class SettingsControlsSection(
         _builtLocale = GameText.CurrentLocale;
         var rowOptions = new GodotRebindRowOptions
         {
-            ListeningPromptText = GameText.Tr("l10n.settings.controls_press_key"),
-            ResetButtonText = GameText.Tr("l10n.settings.controls_reset"),
+            ListeningPromptText = GameText.Tr(LocalizationKeys.L10n.SettingsControlsPressKey),
+            ResetButtonText = GameText.Tr(LocalizationKeys.L10n.SettingsControlsReset),
             UnboundText = "-",
             PromptOnConflict = false,
             BindingDisplayFormatter = static desc => $"[{GameSettingsService.FormatBindingDescriptor(desc)}]"
@@ -177,7 +178,7 @@ internal sealed class SettingsControlsSection(
             var swappedLabel = result.PreviousBinding is { } prev
                 ? GameSettingsService.FormatBindingDescriptor(prev)
                 : "-";
-            ShowNotice(GameText.Fmt("l10n.settings.keybind_swapped", targetName, newLabel, swappedName, swappedLabel));
+            ShowNotice(GameText.Fmt(LocalizationKeys.L10n.SettingsKeybindSwapped, targetName, newLabel, swappedName, swappedLabel));
         }
         else
         {
@@ -209,7 +210,7 @@ internal sealed class SettingsControlsSection(
 
         if (source.Controller.WasLastAttemptRejected)
         {
-            ShowNotice(GameText.Tr("l10n.settings.keybind_reserved"));
+            ShowNotice(GameText.Tr(LocalizationKeys.L10n.SettingsKeybindReserved));
             return;
         }
 
@@ -226,7 +227,7 @@ internal sealed class SettingsControlsSection(
         _bindingDraft.ResetAll();
         _markDirty();
         audio.Play(UiCue.Click);
-        ShowNotice(GameText.Tr("l10n.settings.controls_reset_done"));
+        ShowNotice(GameText.Tr(LocalizationKeys.L10n.SettingsControlsResetDone));
         RefreshAllRows();
     }
 

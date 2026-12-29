@@ -1,4 +1,5 @@
 using GFramework.Godot.Audio;
+using GFramework.Godot.Generated;
 using GFramework.Godot.UI;
 using Godot;
 using TemplateGame.App;
@@ -429,10 +430,10 @@ public partial class MainMenu : Control
             return;
         }
 
-        _titleLabel.Text = GameText.Tr("l10n.common.app_title");
-        _startButton.Text = GameText.Tr("l10n.common.btn_start");
-        _settingsButton.Text = GameText.Tr("l10n.common.btn_settings");
-        _quitButton.Text = GameText.Tr("l10n.common.btn_quit");
+        _titleLabel.Text = GameText.Tr(LocalizationKeys.L10n.CommonAppTitle);
+        _startButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnStart);
+        _settingsButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnSettings);
+        _quitButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnQuit);
     }
 
     private sealed partial class ScrimOverlayNode(MainMenu owner) : Control

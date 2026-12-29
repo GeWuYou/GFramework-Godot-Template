@@ -1,3 +1,4 @@
+using GFramework.Godot.Generated;
 using GFramework.Godot.UI.Settings;
 using Godot;
 using TemplateGame.Audio;
@@ -44,7 +45,7 @@ internal sealed class SettingsAudioSection(
 
     public string SectionId => "audio";
     public int Order => SettingsSectionOrders.Audio;
-    public string ResolveTabTitle() => GameText.Tr("l10n.settings.tab_audio");
+    public string ResolveTabTitle() => GameText.Tr(LocalizationKeys.L10n.SettingsTabAudio);
 
     public Control BuildContent(SettingsRowFactory rows, Action markDirty)
     {
@@ -111,18 +112,18 @@ internal sealed class SettingsAudioSection(
 
     public void RefreshLocalizedTexts()
     {
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_masterMuteRow, _masterMuteLabel, _masterMuteToggle, GameText.Tr("l10n.common.settings_mute"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_masterRow, _masterLabel, _masterSlider, GameText.Tr("l10n.common.settings_master_vol"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_musicRow, _musicLabel, _musicSlider, GameText.Tr("l10n.common.settings_music_vol"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_ambientRow, _ambientLabel, _ambientSlider, GameText.Tr("l10n.settings.ambient_vol"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_sfxRow, _sfxLabel, _sfxSlider, GameText.Tr("l10n.common.settings_sfx_vol"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_uiRow, _uiLabel, _uiSlider, GameText.Tr("l10n.common.settings_ui_vol"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_masterMuteRow, _masterMuteLabel, _masterMuteToggle, GameText.Tr(LocalizationKeys.L10n.CommonSettingsMute));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_masterRow, _masterLabel, _masterSlider, GameText.Tr(LocalizationKeys.L10n.CommonSettingsMasterVol));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_musicRow, _musicLabel, _musicSlider, GameText.Tr(LocalizationKeys.L10n.CommonSettingsMusicVol));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_ambientRow, _ambientLabel, _ambientSlider, GameText.Tr(LocalizationKeys.L10n.SettingsAmbientVol));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_sfxRow, _sfxLabel, _sfxSlider, GameText.Tr(LocalizationKeys.L10n.CommonSettingsSfxVol));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_uiRow, _uiLabel, _uiSlider, GameText.Tr(LocalizationKeys.L10n.CommonSettingsUiVol));
         SettingsSectionUiHelpers.SetRowTextAndTooltip(
             _muteUnfocusedRow,
             _muteUnfocusedLabel,
             _muteUnfocusedToggle,
-            GameText.Tr("l10n.settings.mute_unfocused"),
-            GameText.Tr("l10n.settings.tip_mute_unfocused"));
+            GameText.Tr(LocalizationKeys.L10n.SettingsMuteUnfocused),
+            GameText.Tr(LocalizationKeys.L10n.SettingsTipMuteUnfocused));
     }
 
     private (HBoxContainer Row, Label Label, HSlider Slider, Label ValueLabel) AddVolumeRow(

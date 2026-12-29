@@ -1,3 +1,4 @@
+using GFramework.Godot.Generated;
 using GFramework.Godot.UI.Settings;
 using Godot;
 using TemplateGame.Localization;
@@ -31,7 +32,7 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
 
     public string SectionId => "diagnostics";
     public int Order => SettingsSectionOrders.Advanced;
-    public string ResolveTabTitle() => GameText.Tr("l10n.settings.tab_diagnostics");
+    public string ResolveTabTitle() => GameText.Tr(LocalizationKeys.L10n.SettingsTabDiagnostics);
 
     internal void SetActions(SettingsDiagnosticsActions? actions)
     {
@@ -100,18 +101,18 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
 
     public void RefreshLocalizedTexts()
     {
-        _monitoringHeader.Text = GameText.Tr("l10n.settings.section_diagnostics");
+        _monitoringHeader.Text = GameText.Tr(LocalizationKeys.L10n.SettingsSectionDiagnostics);
         SettingsSectionUiHelpers.SetRowTextAndTooltip(
             _perfMonitoringRow, _perfMonitoringLabel, _perfMonitoringToggle,
-            GameText.Tr("l10n.settings.perf_monitoring"), GameText.Tr("l10n.settings.tip_perf_monitoring"));
+            GameText.Tr(LocalizationKeys.L10n.SettingsPerfMonitoring), GameText.Tr(LocalizationKeys.L10n.SettingsTipPerfMonitoring));
         SettingsSectionUiHelpers.SetRowTextAndTooltip(
             _perfAutoWarnRow, _perfAutoWarnLabel, _perfAutoWarnToggle,
-            GameText.Tr("l10n.settings.perf_auto_warn"));
+            GameText.Tr(LocalizationKeys.L10n.SettingsPerfAutoWarn));
 
-        _exportCardTitle.Text = GameText.Tr("l10n.settings.diag_export_title");
-        _exportCardDesc.Text = GameText.Tr("l10n.settings.diag_export_desc");
-        _exportBundleButton.Text = GameText.Tr("l10n.settings.diag_export_btn");
-        _openDirButton.Text = GameText.Tr("l10n.settings.diag_open_folder");
+        _exportCardTitle.Text = GameText.Tr(LocalizationKeys.L10n.SettingsDiagExportTitle);
+        _exportCardDesc.Text = GameText.Tr(LocalizationKeys.L10n.SettingsDiagExportDesc);
+        _exportBundleButton.Text = GameText.Tr(LocalizationKeys.L10n.SettingsDiagExportBtn);
+        _openDirButton.Text = GameText.Tr(LocalizationKeys.L10n.SettingsDiagOpenFolder);
         RefreshExportStatus();
     }
 
@@ -256,8 +257,8 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
 
         _exportStatusLabel.Visible = true;
         _exportStatusLabel.Text = result.Succeeded
-            ? GameText.Fmt("l10n.settings.diag_export_ok", result.Message)
-            : GameText.Fmt("l10n.settings.diag_export_fail", result.Message);
+            ? GameText.Fmt(LocalizationKeys.L10n.SettingsDiagExportOk, result.Message)
+            : GameText.Fmt(LocalizationKeys.L10n.SettingsDiagExportFail, result.Message);
         _exportStatusLabel.TooltipText = result.Succeeded ? result.FilePath : result.Message;
     }
 }

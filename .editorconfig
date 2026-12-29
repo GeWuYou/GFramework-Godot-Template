@@ -81,6 +81,10 @@ dotnet_diagnostic.GF_Config_001.severity = error
 dotnet_diagnostic.GF_Godot_001.severity = error
 # GF_Godot_002: Forbid hardcoded input action string literals (use generated InputActions)
 dotnet_diagnostic.GF_Godot_002.severity = error
+# GF_Godot_005: Forbid hardcoded localization key string literals (use generated LocalizationKeys / TypedLocalizationAccessor)
+dotnet_diagnostic.GF_Godot_005.severity = error
+# GF_Godot_006: Forbid direct System.IO.File writes in game runtime code (use IStorage / GodotFileStorage / VersionedDocumentStore)
+dotnet_diagnostic.GF_Godot_006.severity = error
 # GF_Reflect_001: Forbid runtime reflection, dynamic dispatch, expression compile, and reflection JSON in production code
 dotnet_diagnostic.GF_Reflect_001.severity = error
 
@@ -103,6 +107,7 @@ MA0051.maximum_lines_per_method = 80
 MA0051.maximum_statements_per_method = 40
 gframework_size.max_file_lines = 500
 gframework_godot.input_action_methods = GetActionKeyLabel
+gframework_godot.localization_methods = Tr, Fmt
 gframework_reflection.forbid_reflection = true
 
 [tests/**.cs]
@@ -111,12 +116,14 @@ MA0051.maximum_statements_per_method = 80
 gframework_size.max_file_lines = 800
 gframework_arch.composition_root = true
 gframework_reflection.forbid_reflection = false
+dotnet_diagnostic.GF_Godot_006.severity = none
 
 [game/acceptance/**.cs]
 MA0051.maximum_lines_per_method = 120
 MA0051.maximum_statements_per_method = 80
 gframework_size.max_file_lines = 800
 gframework_arch.composition_root = true
+dotnet_diagnostic.GF_Godot_006.severity = none
 
 [game/addons/**.cs]
 generated_code = true

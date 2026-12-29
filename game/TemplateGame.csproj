@@ -13,16 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/TemplateGame.Core/TemplateGame.Core.csproj" />
-    <PackageReference Include="GeWuYou.GFramework.Godot" Version="$(GFrameworkVersion)" />
-    <PackageReference Include="GeWuYou.GFramework.Godot.Acceptance" Version="$(GFrameworkVersion)" />
-    <PackageReference Include="GeWuYou.GFramework.Godot.Vfx" Version="$(GFrameworkVersion)" />
-    <PackageReference Include="GeWuYou.GFramework.Game.Abstractions" Version="$(GFrameworkVersion)" />
-    <PackageReference Include="GeWuYou.GFramework.Core" Version="$(GFrameworkVersion)" />
-    <PackageReference Include="GeWuYou.GFramework.Core.Abstractions" Version="$(GFrameworkVersion)" />
-    <PackageReference Include="GeWuYou.GFramework.Godot.SourceGenerators" Version="$(GFrameworkVersion)"
-                      PrivateAssets="all" />
-    <PackageReference Include="GeWuYou.GFramework.Game.SourceGenerators" Version="$(GFrameworkVersion)"
-                      PrivateAssets="all" />
+    <PackageReference Include="GeWuYou.GFramework.Godot.All" Version="$(GFrameworkVersion)" />
     <AdditionalFiles Include="project.godot" />
     <AdditionalFiles Include="default_bus_layout.tres" />
     <AdditionalFiles Include="localization\**\*.po" />

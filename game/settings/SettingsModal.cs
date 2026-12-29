@@ -1,6 +1,7 @@
 using GFramework.Game.Abstractions.UI;
 using GFramework.Game.Setting;
 using GFramework.Godot.Audio;
+using GFramework.Godot.Generated;
 using GFramework.Godot.UI;
 using GFramework.Godot.UI.Settings;
 using Godot;
@@ -323,12 +324,12 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
         try
         {
             var args = new ConfirmDialogArgs(
-                Title: GameText.Tr("l10n.settings.unsaved_title"),
-                Message: GameText.Tr("l10n.settings.unsaved_body"),
-                ConfirmText: GameText.Tr("l10n.settings.unsaved_save_close"),
-                CancelText: GameText.Tr("l10n.settings.unsaved_keep_editing"),
+                Title: GameText.Tr(LocalizationKeys.L10n.SettingsUnsavedTitle),
+                Message: GameText.Tr(LocalizationKeys.L10n.SettingsUnsavedBody),
+                ConfirmText: GameText.Tr(LocalizationKeys.L10n.SettingsUnsavedSaveClose),
+                CancelText: GameText.Tr(LocalizationKeys.L10n.SettingsUnsavedKeepEditing),
                 IsDestructive: false,
-                SecondaryText: GameText.Tr("l10n.settings.unsaved_discard"));
+                SecondaryText: GameText.Tr(LocalizationKeys.L10n.SettingsUnsavedDiscard));
             choice = await GodotConfirmDialog.ShowStandaloneAsync(
                 this,
                 args,
@@ -409,7 +410,7 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
         {
             _confirmResetPending = true;
             _confirmResetRemaining = ResetConfirmWindowSeconds;
-            _resetAllButton.Text = GameText.Tr("l10n.settings.reset_all_confirm");
+            _resetAllButton.Text = GameText.Tr(LocalizationKeys.L10n.SettingsResetAllConfirm);
             _resetAllButton.ThemeTypeVariation = "DangerButton";
             _audio.Play(UiCue.Click);
             return;
@@ -429,7 +430,7 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
         _confirmResetRemaining = 0f;
         if (_resetAllButton is not null && IsInsideTree())
         {
-            _resetAllButton.Text = GameText.Tr("l10n.settings.reset_all");
+            _resetAllButton.Text = GameText.Tr(LocalizationKeys.L10n.SettingsResetAll);
             _resetAllButton.ThemeTypeVariation = "SecondaryButton";
         }
     }

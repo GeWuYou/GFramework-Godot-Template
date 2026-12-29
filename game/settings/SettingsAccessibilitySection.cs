@@ -1,3 +1,4 @@
+using GFramework.Godot.Generated;
 using GFramework.Godot.UI.Settings;
 using Godot;
 using TemplateGame.Localization;
@@ -40,7 +41,7 @@ internal sealed class SettingsAccessibilitySection : ITemplateSettingsSection
 
     public string SectionId => "accessibility";
     public int Order => SettingsSectionOrders.Accessibility;
-    public string ResolveTabTitle() => GameText.Tr("l10n.settings.tab_accessibility");
+    public string ResolveTabTitle() => GameText.Tr(LocalizationKeys.L10n.SettingsTabAccessibility);
 
     public Control BuildContent(SettingsRowFactory rows, Action markDirty)
     {
@@ -113,24 +114,24 @@ internal sealed class SettingsAccessibilitySection : ITemplateSettingsSection
 
     public void RefreshLocalizedTexts()
     {
-        _visualHeader.Text = GameText.Tr("l10n.settings.section_visual_comfort");
+        _visualHeader.Text = GameText.Tr(LocalizationKeys.L10n.SettingsSectionVisualComfort);
         SettingsSectionUiHelpers.SetRowTextAndTooltip(
             _reducedMotionRow, _reducedMotionLabel, _reducedMotionToggle,
-            GameText.Tr("l10n.settings.reduced_motion"), GameText.Tr("l10n.settings.tip_reduced_motion"));
+            GameText.Tr(LocalizationKeys.L10n.SettingsReducedMotion), GameText.Tr(LocalizationKeys.L10n.SettingsTipReducedMotion));
         SettingsSectionUiHelpers.SetRowTextAndTooltip(
             _reducedFlashRow, _reducedFlashLabel, _reducedFlashToggle,
-            GameText.Tr("l10n.settings.reduced_flash"), GameText.Tr("l10n.settings.tip_reduced_flash"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_screenShakeRow, _screenShakeLabel, _screenShakeSlider, GameText.Tr("l10n.settings.screen_shake"));
+            GameText.Tr(LocalizationKeys.L10n.SettingsReducedFlash), GameText.Tr(LocalizationKeys.L10n.SettingsTipReducedFlash));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_screenShakeRow, _screenShakeLabel, _screenShakeSlider, GameText.Tr(LocalizationKeys.L10n.SettingsScreenShake));
         SettingsSectionUiHelpers.SetRowTextAndTooltip(
             _highContrastRow, _highContrastLabel, _highContrastToggle,
-            GameText.Tr("l10n.settings.high_contrast"), GameText.Tr("l10n.settings.tip_high_contrast"));
+            GameText.Tr(LocalizationKeys.L10n.SettingsHighContrast), GameText.Tr(LocalizationKeys.L10n.SettingsTipHighContrast));
 
-        _behaviorHeader.Text = GameText.Tr("l10n.settings.section_gameplay_assist");
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_damageNumbersRow, _damageNumbersLabel, _damageNumbersToggle, GameText.Tr("l10n.settings.show_damage_numbers"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_typewriterRow, _typewriterLabel, _typewriterToggle, GameText.Tr("l10n.settings.enable_typewriter"));
+        _behaviorHeader.Text = GameText.Tr(LocalizationKeys.L10n.SettingsSectionGameplayAssist);
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_damageNumbersRow, _damageNumbersLabel, _damageNumbersToggle, GameText.Tr(LocalizationKeys.L10n.SettingsShowDamageNumbers));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_typewriterRow, _typewriterLabel, _typewriterToggle, GameText.Tr(LocalizationKeys.L10n.SettingsEnableTypewriter));
         SettingsSectionUiHelpers.SetRowTextAndTooltip(
             _autoPauseFocusRow, _autoPauseFocusLabel, _autoPauseFocusToggle,
-            GameText.Tr("l10n.settings.auto_pause_focus_loss"), GameText.Tr("l10n.settings.tip_auto_pause_focus_loss"));
+            GameText.Tr(LocalizationKeys.L10n.SettingsAutoPauseFocusLoss), GameText.Tr(LocalizationKeys.L10n.SettingsTipAutoPauseFocusLoss));
     }
 
     private (HBoxContainer Row, Label Label, CheckButton Toggle) AddToggle(
