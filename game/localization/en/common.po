@@ -18,11 +18,17 @@ msgstr "Back to Menu"
 msgid "l10n.common.btn_close"
 msgstr "Close"
 
+msgid "l10n.common.btn_info"
+msgstr "Info"
+
 msgid "l10n.common.btn_quit"
 msgstr "Quit"
 
 msgid "l10n.common.btn_save"
 msgstr "Save"
+
+msgid "l10n.common.btn_save_checkpoint"
+msgstr "Save Checkpoint"
 
 msgid "l10n.common.btn_settings"
 msgstr "Settings"
@@ -32,6 +38,9 @@ msgstr "Start Game"
 
 msgid "l10n.common.gameplay_heading"
 msgstr "Gameplay Demo"
+
+msgid "l10n.common.gameplay_info_body"
+msgstr "Powered by GFramework 5.1.0 GodotToastStack, GodotAnchoredPopover, and GuardedSaveWorkflow."
 
 msgid "l10n.common.gameplay_stats"
 msgstr "Turn: {0}  |  Score: {1}  |  Lives: {2}"
@@ -68,3 +77,9 @@ msgstr "UI Volume"
 
 msgid "l10n.common.settings_vsync"
 msgstr "VSync"
+
+msgid "l10n.common.toast_checkpoint_failed"
+msgstr "Checkpoint save failed: {0}"
+
+msgid "l10n.common.toast_checkpoint_saved"
+msgstr "Checkpoint saved (Turn {0}, Score {1})"

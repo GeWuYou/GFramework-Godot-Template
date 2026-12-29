@@ -1,3 +1,4 @@
+using GFramework.Godot.Generated;
 using GFramework.Godot.UI;
 using Godot;
 using TemplateGame.Localization;
@@ -193,7 +194,7 @@ internal sealed partial class SettingsModal
             return;
         }
 
-        _titleLabel.Text = GameText.Tr("l10n.common.settings_title");
+        _titleLabel.Text = GameText.Tr(LocalizationKeys.L10n.CommonSettingsTitle);
         for (var i = 0; i < _sections.Count; i++)
         {
             _tabButtons[i].Text = _sections[i].ResolveTabTitle();
@@ -201,10 +202,10 @@ internal sealed partial class SettingsModal
         }
 
         _resetAllButton.Text = _confirmResetPending
-            ? GameText.Tr("l10n.settings.reset_all_confirm")
-            : GameText.Tr("l10n.settings.reset_all");
-        _closeButton.Text = GameText.Tr("l10n.common.btn_close");
-        _applyButton.Text = GameText.Tr("l10n.common.btn_save");
+            ? GameText.Tr(LocalizationKeys.L10n.SettingsResetAllConfirm)
+            : GameText.Tr(LocalizationKeys.L10n.SettingsResetAll);
+        _closeButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnClose);
+        _applyButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnSave);
     }
 
     private GodotConfirmDialogOptions CreateUnsavedDialogOptions() => new()

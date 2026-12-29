@@ -1,5 +1,6 @@
 using System.Globalization;
 using GFramework.Game.Abstractions.Setting.Data;
+using GFramework.Godot.Generated;
 using GFramework.Godot.UI.Settings;
 using Godot;
 using TemplateGame.Localization;
@@ -43,7 +44,7 @@ internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : I
 
     public string SectionId => "display";
     public int Order => SettingsSectionOrders.General;
-    public string ResolveTabTitle() => GameText.Tr("l10n.settings.tab_display");
+    public string ResolveTabTitle() => GameText.Tr(LocalizationKeys.L10n.SettingsTabDisplay);
 
     public Control BuildContent(SettingsRowFactory rows, Action markDirty)
     {
@@ -101,35 +102,35 @@ internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : I
 
     public void RefreshLocalizedTexts()
     {
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_languageRow, _languageLabel, _languageOption, GameText.Tr("l10n.common.settings_language"));
-        SettingsSectionUiHelpers.SetOptionTexts(_languageOption, GameText.Tr("l10n.common.lang_zh"), GameText.Tr("l10n.common.lang_en"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_languageRow, _languageLabel, _languageOption, GameText.Tr(LocalizationKeys.L10n.CommonSettingsLanguage));
+        SettingsSectionUiHelpers.SetOptionTexts(_languageOption, GameText.Tr(LocalizationKeys.L10n.CommonLangZh), GameText.Tr(LocalizationKeys.L10n.CommonLangEn));
 
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_windowModeRow, _windowModeLabel, _windowModeOption, GameText.Tr("l10n.settings.window_mode"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_windowModeRow, _windowModeLabel, _windowModeOption, GameText.Tr(LocalizationKeys.L10n.SettingsWindowMode));
         SettingsSectionUiHelpers.SetOptionTexts(
             _windowModeOption,
-            GameText.Tr("l10n.settings.window_mode_windowed"),
-            GameText.Tr("l10n.settings.window_mode_borderless"),
-            GameText.Tr("l10n.settings.window_mode_fullscreen"));
+            GameText.Tr(LocalizationKeys.L10n.SettingsWindowModeWindowed),
+            GameText.Tr(LocalizationKeys.L10n.SettingsWindowModeBorderless),
+            GameText.Tr(LocalizationKeys.L10n.SettingsWindowModeFullscreen));
 
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_resolutionRow, _resolutionLabel, _resolutionOption, GameText.Tr("l10n.settings.resolution"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_vsyncRow, _vsyncLabel, _vsyncToggle, GameText.Tr("l10n.common.settings_vsync"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_resolutionRow, _resolutionLabel, _resolutionOption, GameText.Tr(LocalizationKeys.L10n.SettingsResolution));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_vsyncRow, _vsyncLabel, _vsyncToggle, GameText.Tr(LocalizationKeys.L10n.CommonSettingsVsync));
 
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_maxFpsRow, _maxFpsLabel, _maxFpsOption, GameText.Tr("l10n.settings.max_fps"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_maxFpsRow, _maxFpsLabel, _maxFpsOption, GameText.Tr(LocalizationKeys.L10n.SettingsMaxFps));
         SettingsSectionUiHelpers.SetOptionTexts(
             _maxFpsOption,
-            GameText.Tr("l10n.settings.fps_unlimited"),
-            GameText.Fmt("l10n.settings.fps_cap_value", 60),
-            GameText.Fmt("l10n.settings.fps_cap_value", 120),
-            GameText.Fmt("l10n.settings.fps_cap_value", 144));
+            GameText.Tr(LocalizationKeys.L10n.SettingsFpsUnlimited),
+            GameText.Fmt(LocalizationKeys.L10n.SettingsFpsCapValue, 60),
+            GameText.Fmt(LocalizationKeys.L10n.SettingsFpsCapValue, 120),
+            GameText.Fmt(LocalizationKeys.L10n.SettingsFpsCapValue, 144));
 
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_uiScaleRow, _uiScaleLabel, _uiScaleSlider, GameText.Tr("l10n.settings.ui_scale"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_textSizeRow, _textSizeLabel, _textSizeOption, GameText.Tr("l10n.settings.text_size"));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_uiScaleRow, _uiScaleLabel, _uiScaleSlider, GameText.Tr(LocalizationKeys.L10n.SettingsUiScale));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_textSizeRow, _textSizeLabel, _textSizeOption, GameText.Tr(LocalizationKeys.L10n.SettingsTextSize));
         SettingsSectionUiHelpers.SetOptionTexts(
             _textSizeOption,
-            GameText.Tr("l10n.settings.text_size_standard"),
-            GameText.Tr("l10n.settings.text_size_large"),
-            GameText.Tr("l10n.settings.text_size_extra_large"));
-        SettingsSectionUiHelpers.SetRowTextAndTooltip(_showFpsRow, _showFpsLabel, _showFpsToggle, GameText.Tr("l10n.common.settings_show_fps"));
+            GameText.Tr(LocalizationKeys.L10n.SettingsTextSizeStandard),
+            GameText.Tr(LocalizationKeys.L10n.SettingsTextSizeLarge),
+            GameText.Tr(LocalizationKeys.L10n.SettingsTextSizeExtraLarge));
+        SettingsSectionUiHelpers.SetRowTextAndTooltip(_showFpsRow, _showFpsLabel, _showFpsToggle, GameText.Tr(LocalizationKeys.L10n.CommonSettingsShowFps));
     }
 
     private void BuildWindowRows(VBoxContainer box, SettingsRowFactory rows)

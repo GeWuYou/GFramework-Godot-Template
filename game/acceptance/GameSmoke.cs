@@ -211,6 +211,40 @@ internal static class GameSmoke
             throw new InvalidOperationException($"Expected Turn=2 and Score>0 after 2 advances, got Turn={session.Turn}, Score={session.Score}.");
         }
 
+        var saved = await screen.SaveCheckpointAsync().ConfigureAwait(true);
+        if (!saved)
+        {
+            throw new InvalidOperationException("Versioned checkpoint save failed during GameplayScreen smoke.");
+        }
+
+        var saveService = screen.SaveService ?? throw new InvalidOperationException("GameSaveService was not wired on GameplayScreen.");
+        var loadedCheckpoint = await saveService.LoadCheckpointAsync().ConfigureAwait(true);
+        if (loadedCheckpoint is null || loadedCheckpoint.Turn != session.Turn || loadedCheckpoint.Score != session.Score)
+        {
+            throw new InvalidOperationException("Reloaded GameRunCheckpoint did not match active session state.");
+        }
+
+        if (screen.ToastStack.Controller.ActiveMessages.Count == 0)
+        {
+            throw new InvalidOperationException("GodotToastStack did not enqueue a toast after saving checkpoint.");
+        }
+
+        var infoButton = screen.FindChild("GameplayInfoButton", true, false) as Button
+            ?? throw new InvalidOperationException("GameplayInfoButton not found on GameplayScreen.");
+        screen.InfoPopover.ShowAnchoredTo(infoButton);
+        await WaitFramesAsync(root, 1).ConfigureAwait(true);
+        if (!screen.InfoPopover.Visible)
+        {
+            throw new InvalidOperationException("GodotAnchoredPopover failed to become visible when anchored.");
+        }
+
+        screen.InfoPopover.Dismiss();
+        await WaitFramesAsync(root, 1).ConfigureAwait(true);
+        if (screen.InfoPopover.Visible)
+        {
+            throw new InvalidOperationException("GodotAnchoredPopover failed to dismiss cleanly.");
+        }
+
         await root.OpenPauseMenuAsync().ConfigureAwait(true);
         await WaitFramesAsync(root, 1).ConfigureAwait(true);
         if (!root.PauseMenuModal.IsOpen || !screen.IsPaused || screen.ProcessMode != Node.ProcessModeEnum.Disabled)

@@ -51,6 +51,12 @@ min_font_size = 12
 enabled = true
 resource_dirs = ["game"]
 
+[[gates.extra]]
+name = "ai-sync"
+command = ["gft", "ai", "sync", "--check"]
+release_only = false
+timeout = 60
+
 [export]
 default_output_dir = "artifacts/exports"
 presets = { win-x64 = "Windows Desktop", linux-x64 = "Linux" }

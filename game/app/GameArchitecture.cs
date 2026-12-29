@@ -20,6 +20,7 @@ using TemplateGame.Core.Session;
 using TemplateGame.Gameplay;
 using TemplateGame.Localization;
 using TemplateGame.Menu;
+using TemplateGame.Save;
 
 namespace TemplateGame.App;
 
@@ -38,6 +39,7 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
         services.AddSingleton<ILocalizationService>(GameText.Service);
         services.AddSingleton(GameText.Service);
         services.AddSingleton(_ => new GameSession(GameCatalog.Default));
+        services.AddSingleton(_ => new GameSaveService(host.Documents));
         services.AddDocumentStorage(host.Documents);
         services.AddSingleton(_ => new GodotPauseHandler(host.GetTree()));
 
@@ -109,11 +111,13 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
                 var app = _application ?? throw new InvalidOperationException("GameApplication is not attached.");
                 var pauseManager = Services.GetRequiredService<IPauseStackManager>();
                 var pauseHandler = Services.GetRequiredService<GodotPauseHandler>();
+                var saveService = Services.GetRequiredService<GameSaveService>();
                 screen.Configure(
                     app.Session,
                     host.Audio,
                     pauseManager,
                     pauseHandler,
+                    saveService,
                     host.OpenSettingsModal,
                     host.RequestReturnMainMenu,
                     host.OpenPauseMenu);

@@ -1,18 +1,22 @@
 using GFramework.Core.Abstractions.Pause;
+using GFramework.Game.Abstractions.Data;
 using GFramework.Godot.Audio;
 using GFramework.Godot.Generated;
 using GFramework.Godot.Input;
 using GFramework.Godot.Pause;
+using GFramework.Godot.UI;
 using Godot;
 using TemplateGame.Audio;
 using TemplateGame.Core.Session;
 using TemplateGame.Localization;
+using TemplateGame.Save;
 
 namespace TemplateGame.Gameplay;
 
 /// <summary>
-///     最小可玩演示场景：绑定核心 <see cref="GameSession" /> 与 <see cref="IPauseStackManager" /> / <see cref="GodotPauseHandler" />，
-///     展示回合/分数/生命与事件流，支持按键推进回合、ESC 局内暂停冻结、打开系统设置与返回主菜单。
+///     最小可玩演示场景：绑定核心 <see cref="GameSession" />、<see cref="IPauseStackManager" /> / <see cref="GodotPauseHandler" />、
+///     <see cref="GameSaveService" />、<see cref="GodotToastStack" /> 与 <see cref="GodotAnchoredPopover" />，
+///     展示回合/分数/生命、版本化检查点保存、轻提示栈与锚定信息浮层。
 /// </summary>
 public partial class GameplayScreen : Control
 {
@@ -23,6 +27,7 @@ public partial class GameplayScreen : Control
     private GameAudioService? _audio;
     private IPauseStackManager? _pauseManager;
     private IDisposable? _pauseGroupBinding;
+    private GameSaveService? _saveService;
     private Action? _onOpenSettings;
     private Action? _onReturnMenu;
     private Action? _onOpenPauseMenu;
@@ -32,18 +37,28 @@ public partial class GameplayScreen : Control
     private Label _statsLabel = null!;
     private Label _eventsLabel = null!;
     private Button _advanceTurnButton = null!;
+    private Button _saveCheckpointButton = null!;
+    private Button _infoButton = null!;
     private Button _settingsButton = null!;
     private Button _returnMenuButton = null!;
+    private GodotToastStack _toastStack = null!;
+    private GodotAnchoredPopover _infoPopover = null!;
+    private Label _infoPopoverLabel = null!;
 
     /// <summary>获取当前玩法场景是否因暂停栈（暂停菜单、设置弹窗或场景转场）处于冻结状态。</summary>
     public bool IsPaused => _pauseManager is not null &&
         (_pauseManager.IsPaused(PauseGroup.Gameplay) || _pauseManager.IsPaused(PauseGroup.Global));
+
+    internal GameSaveService? SaveService => _saveService;
+    internal GodotToastStack ToastStack => _toastStack;
+    internal GodotAnchoredPopover InfoPopover => _infoPopover;
 
     internal void Configure(
         GameSession session,
         GameAudioService audio,
         IPauseStackManager pauseManager,
         GodotPauseHandler pauseHandler,
+        GameSaveService saveService,
         Action onOpenSettings,
         Action onReturnMenu,
         Action? onOpenPauseMenu = null)
@@ -53,6 +68,7 @@ public partial class GameplayScreen : Control
         _session = session;
         _audio = audio;
         _pauseManager = pauseManager;
+        _saveService = saveService;
         _onOpenSettings = onOpenSettings;
         _onReturnMenu = onReturnMenu;
         _onOpenPauseMenu = onOpenPauseMenu;
@@ -143,7 +159,7 @@ public partial class GameplayScreen : Control
             }
         }
 
-        _statsLabel.Text = GameText.Fmt("l10n.common.gameplay_stats", _session.Turn, _session.Score, _session.Lives);
+        _statsLabel.Text = GameText.Fmt(LocalizationKeys.L10n.CommonGameplayStats, _session.Turn, _session.Score, _session.Lives);
         _eventsLabel.Text = _recentEvents.Count == 0 ? "-" : string.Join('\n', _recentEvents);
     }
 
@@ -227,20 +243,55 @@ public partial class GameplayScreen : Control
         column.AddChild(new HSeparator());
 
         BuildActionsRow(column);
+        BuildFeedbackOverlays();
     }
 
     private void BuildActionsRow(VBoxContainer parent)
     {
-        var row = new HBoxContainer { ThemeTypeVariation = "HBoxStandard", Alignment = BoxContainer.AlignmentMode.Center };
-        parent.AddChild(row);
+        var primaryRow = new HBoxContainer { ThemeTypeVariation = "HBoxStandard", Alignment = BoxContainer.AlignmentMode.Center };
+        parent.AddChild(primaryRow);
 
         _advanceTurnButton = CreateActionButton("AdvanceTurnButton", "PrimaryButton", OnAdvanceTurnPressed);
+        _saveCheckpointButton = CreateActionButton("SaveCheckpointButton", "SecondaryButton", OnSaveCheckpointPressed);
+        _infoButton = CreateActionButton("GameplayInfoButton", "CompactSecondaryButton", OnInfoPressed);
+
+        primaryRow.AddChild(_advanceTurnButton);
+        primaryRow.AddChild(_saveCheckpointButton);
+        primaryRow.AddChild(_infoButton);
+
+        var navRow = new HBoxContainer { ThemeTypeVariation = "HBoxStandard", Alignment = BoxContainer.AlignmentMode.Center };
+        parent.AddChild(navRow);
+
         _settingsButton = CreateActionButton("SettingsButton", "SecondaryButton", () => _onOpenSettings?.Invoke());
         _returnMenuButton = CreateActionButton("ReturnMenuButton", "SecondaryButton", () => _onReturnMenu?.Invoke());
 
-        row.AddChild(_advanceTurnButton);
-        row.AddChild(_settingsButton);
-        row.AddChild(_returnMenuButton);
+        navRow.AddChild(_settingsButton);
+        navRow.AddChild(_returnMenuButton);
+    }
+
+    private void BuildFeedbackOverlays()
+    {
+        _toastStack = new GodotToastStack
+        {
+            Name = "GameplayToastStack",
+            Layer = 90
+        };
+        AddChild(_toastStack);
+
+        _infoPopover = new GodotAnchoredPopover
+        {
+            Name = "GameplayInfoPopover",
+            ThemeTypeVariation = "PanelElevated"
+        };
+        _infoPopoverLabel = new Label
+        {
+            Name = "GameplayInfoPopoverLabel",
+            ThemeTypeVariation = "MutedLabel",
+            CustomMinimumSize = new Vector2(320f, 0f),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        _infoPopover.AddChild(_infoPopoverLabel);
+        AddChild(_infoPopover);
     }
 
     private static Button CreateActionButton(string name, string variation, Action onPressed)
@@ -264,6 +315,8 @@ public partial class GameplayScreen : Control
 
         var paused = IsPaused;
         _advanceTurnButton.Disabled = paused;
+        _saveCheckpointButton.Disabled = paused;
+        _infoButton.Disabled = paused;
         _settingsButton.Disabled = paused;
         _returnMenuButton.Disabled = paused;
     }
@@ -279,6 +332,45 @@ public partial class GameplayScreen : Control
         RefreshFromSession();
     }
 
+    private void OnSaveCheckpointPressed() => _ = SaveCheckpointAsync();
+
+    internal async Task<bool> SaveCheckpointAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsPaused || _session is null || _saveService is null)
+        {
+            return false;
+        }
+
+        var snapshot = new GameRunCheckpoint(
+            GameRunCheckpoint.CurrentVersion,
+            _session.Turn,
+            _session.Score,
+            _session.Lives);
+        var result = await _saveService.SaveCheckpointAsync(snapshot, cancellationToken).ConfigureAwait(true);
+        if (result.Succeeded)
+        {
+            _toastStack.Show(
+                GameText.Fmt(LocalizationKeys.L10n.CommonToastCheckpointSaved, snapshot.Turn, snapshot.Score),
+                ToastSeverity.Success);
+            return true;
+        }
+
+        _toastStack.Show(
+            GameText.Fmt(LocalizationKeys.L10n.CommonToastCheckpointFailed, result.Error?.Message ?? result.Status.ToString()),
+            ToastSeverity.Error);
+        return false;
+    }
+
+    private void OnInfoPressed()
+    {
+        if (IsPaused)
+        {
+            return;
+        }
+
+        _infoPopover.ShowAnchoredTo(_infoButton);
+    }
+
     private void RefreshLocalizedTexts()
     {
         if (!_built)
@@ -286,13 +378,16 @@ public partial class GameplayScreen : Control
             return;
         }
 
-        _headingLabel.Text = GameText.Tr("l10n.common.gameplay_heading");
-        _advanceTurnButton.Text = GameText.Tr("l10n.common.btn_advance_turn");
-        _settingsButton.Text = GameText.Tr("l10n.common.btn_settings");
-        _returnMenuButton.Text = GameText.Tr("l10n.common.btn_back_menu");
+        _headingLabel.Text = GameText.Tr(LocalizationKeys.L10n.CommonGameplayHeading);
+        _advanceTurnButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnAdvanceTurn);
+        _saveCheckpointButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnSaveCheckpoint);
+        _infoButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnInfo);
+        _infoPopoverLabel.Text = GameText.Tr(LocalizationKeys.L10n.CommonGameplayInfoBody);
+        _settingsButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnSettings);
+        _returnMenuButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnBackMenu);
         if (_session is not null)
         {
-            _statsLabel.Text = GameText.Fmt("l10n.common.gameplay_stats", _session.Turn, _session.Score, _session.Lives);
+            _statsLabel.Text = GameText.Fmt(LocalizationKeys.L10n.CommonGameplayStats, _session.Turn, _session.Score, _session.Lives);
         }
     }
 }

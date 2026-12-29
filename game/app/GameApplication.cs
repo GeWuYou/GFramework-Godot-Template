@@ -1,6 +1,7 @@
 using GFramework.Core.Abstractions.Pause;
 using GFramework.Game.Abstractions.Scene;
 using GFramework.Game.Abstractions.UI;
+using GFramework.Godot.Generated;
 using TemplateGame.Core.Session;
 using TemplateGame.Gameplay;
 using TemplateGame.Localization;
@@ -86,7 +87,7 @@ internal sealed class GameApplication(
     }
 
     internal Task StartGameAsync(int? seed = null) =>
-        RunTransitionAsync(GameText.Tr("l10n.common.gameplay_heading"), async _ =>
+        RunTransitionAsync(GameText.Tr(LocalizationKeys.L10n.CommonGameplayHeading), async _ =>
         {
             session.StartNewRun(seed);
             await ui.ClearAsync().ConfigureAwait(true);
@@ -94,7 +95,7 @@ internal sealed class GameApplication(
         });
 
     internal Task ReturnMainMenuAsync() =>
-        RunTransitionAsync(GameText.Tr("l10n.common.app_title"), async _ =>
+        RunTransitionAsync(GameText.Tr(LocalizationKeys.L10n.CommonAppTitle), async _ =>
         {
             await scenes.ClearAsync().ConfigureAwait(true);
             await ui.ReplaceAsync(MainMenuRoute).ConfigureAwait(true);

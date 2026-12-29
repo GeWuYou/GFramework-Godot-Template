@@ -21,9 +21,9 @@ internal sealed partial class GameSettingsService
 {
     internal static readonly IReadOnlyList<RebindableActionSpec> DefaultRebindableActions =
     [
-        new(InputActions.AdvanceTurn, static () => GameText.Tr("l10n.settings.keybind_advance_turn"), Key.Space),
-        new(InputActions.QuickMute, static () => GameText.Tr("l10n.settings.keybind_quick_mute"), Key.M),
-        new(InputActions.ToggleFps, static () => GameText.Tr("l10n.settings.keybind_toggle_fps"), Key.F3)
+        new(InputActions.AdvanceTurn, static () => GameText.Tr(LocalizationKeys.L10n.SettingsKeybindAdvanceTurn), Key.Space),
+        new(InputActions.QuickMute, static () => GameText.Tr(LocalizationKeys.L10n.SettingsKeybindQuickMute), Key.M),
+        new(InputActions.ToggleFps, static () => GameText.Tr(LocalizationKeys.L10n.SettingsKeybindToggleFps), Key.F3)
     ];
 
     internal InputBindingStore CreateDraftBindingStore(IEnumerable<KeyValuePair<string, InputBindingDescriptor>> overrides)

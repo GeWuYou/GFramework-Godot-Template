@@ -18,11 +18,17 @@ msgstr "返回主菜单"
 msgid "l10n.common.btn_close"
 msgstr "关闭"
 
+msgid "l10n.common.btn_info"
+msgstr "说明"
+
 msgid "l10n.common.btn_quit"
 msgstr "退出游戏"
 
 msgid "l10n.common.btn_save"
 msgstr "保存"
+
+msgid "l10n.common.btn_save_checkpoint"
+msgstr "保存检查点"
 
 msgid "l10n.common.btn_settings"
 msgstr "系统设置"
@@ -32,6 +38,9 @@ msgstr "开始游戏"
 
 msgid "l10n.common.gameplay_heading"
 msgstr "对局演示"
+
+msgid "l10n.common.gameplay_info_body"
+msgstr "内置展示 GFramework 5.1.0 的 GodotToastStack、GodotAnchoredPopover 与 GuardedSaveWorkflow。"
 
 msgid "l10n.common.gameplay_stats"
 msgstr "回合：{0}  |  分数：{1}  |  生命：{2}"
@@ -68,3 +77,9 @@ msgstr "界面音量"
 
 msgid "l10n.common.settings_vsync"
 msgstr "垂直同步"
+
+msgid "l10n.common.toast_checkpoint_failed"
+msgstr "检查点保存失败：{0}"
+
+msgid "l10n.common.toast_checkpoint_saved"
+msgstr "检查点已保存（回合 {0}，分数 {1}）"
