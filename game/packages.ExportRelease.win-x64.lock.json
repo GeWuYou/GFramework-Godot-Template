@@ -4,28 +4,26 @@
     "net10.0": {
       "GeWuYou.GFramework.Analyzers": {
         "type": "Direct",
-        "requested": "[4.1.1, )",
-        "resolved": "4.1.1",
-        "contentHash": "D2NOYLNOXW+QMqXpchAO0PdHTKIz+1H2V3uhIdPR3ShR1m4HGg+7LXpd0J73NcHOsLz2UPgdIVkEZ1+rRFx2rQ=="
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "AVZ8eMySHEvgMl3pQdcEkUsrz8sXGMe2cex0vRkLKYoXeuV5IJwSlGDc+62oczDPWe8Bl1RwtYpzZ95QVNKlUw=="
       },
       "GeWuYou.GFramework.Core": {
         "type": "Direct",
-        "requested": "[4.1.1, )",
-        "resolved": "4.1.1",
-        "contentHash": "mmH6ypWkougBJ5VAELde3Y2YiJ+Tk/6f6M3DTFo8Lo8L8DqcVk9kDBjUNhXpy7wuX+ubjtOLIja41upc70jTkA==",
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "khlPJNdGnYrNz1iwveFfjf+y6dPAqA1G8j2/vuS2L+LW5PGrAu0AsqYj9eeOa2ZUQKkfAjttr78mmbRUCxCMzw==",
         "dependencies": {
-          "GeWuYou.GFramework.Core.Abstractions": "4.1.1",
-          "GeWuYou.GFramework.Gameplay.Common": "4.1.1",
-          "GeWuYou.GFramework.Gameplay.Timing": "4.1.1",
+          "GeWuYou.GFramework.Core.Abstractions": "5.0.0",
           "Microsoft.Extensions.DependencyInjection": "10.0.16",
           "Microsoft.Extensions.Logging": "10.0.16"
         }
       },
       "GeWuYou.GFramework.Core.Abstractions": {
         "type": "Direct",
-        "requested": "[4.1.1, )",
-        "resolved": "4.1.1",
-        "contentHash": "RMizeNNWi3JY2zKhvGCMkWW/TBfrJaaUGZRE1Wh9kMN5A0RgPIXnPJh8JmuOsuhg2G6Ck/bDjZOW1WRr+fYdPg==",
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "Dcwjzmnw0UA4tppM/0Nyslvuz1L8zsgXIXrsaRzpbZS/CMmY+HIsD1TsJsUe4rn30j1Dkm5uAg+7V3XYLZqgNQ==",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.16"
@@ -33,46 +31,63 @@
       },
       "GeWuYou.GFramework.Game.Abstractions": {
         "type": "Direct",
-        "requested": "[4.1.1, )",
-        "resolved": "4.1.1",
-        "contentHash": "C30ZK8WLV0yakZnj21FIoUQZuzzFsEUXtBRcKA/ESWsclzistLBoSCebBE/PvZDIN2LqF7OcCq614t7TNpDPSw==",
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "xwIxRPz8Ojp67jEQIdROjyhjcsPh5TL3n30/PRry4xIcbJ6EN/jm2lagSP8vgwv7h++4bgcwRW83KKrWbI1X8g==",
         "dependencies": {
-          "GeWuYou.GFramework.Core.Abstractions": "4.1.1"
+          "GeWuYou.GFramework.Core.Abstractions": "5.0.0"
         }
       },
       "GeWuYou.GFramework.Game.SourceGenerators": {
         "type": "Direct",
-        "requested": "[4.1.1, )",
-        "resolved": "4.1.1",
-        "contentHash": "oCIZEmb2wMERhmhtHe+folJ0L3zirqSRgbRobKiOtEvfm8+YLrH/x1ZuBrvwja2NUI3hgZhmUqLXQyF1Hhu3rQ=="
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "15ZIOjTpAQDaOUXYBsorEHmmO3IF/Nnirl5EnQGXosBTTpYnsY8EsPzcu9F+JVfsrjuZPwEQhS7NZHGLD9dVLA=="
       },
       "GeWuYou.GFramework.Godot": {
         "type": "Direct",
-        "requested": "[4.1.1, )",
-        "resolved": "4.1.1",
-        "contentHash": "nbwWjFCb2PdiOTABDRb6GcCMiqU6VHAhCTDseoXi0dafAdHoW61pswLB1BVwLKx/M2ntAkoFRyUnPubuawAaug==",
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "hxde2HwceU+b3x+C+fEXGmSdINQLJ1GORtR3F55nMmzDrH61SttfnuscglAvdb+yu1M1448EEsV7azIodbkTuQ==",
         "dependencies": {
-          "GeWuYou.GFramework.Game": "4.1.1",
-          "GeWuYou.GFramework.Gameplay.Common": "4.1.1",
+          "GeWuYou.GFramework.Core.Abstractions": "5.0.0",
+          "GeWuYou.GFramework.Game": "5.0.0",
+          "GeWuYou.GFramework.Game.Abstractions": "5.0.0",
+          "GeWuYou.GFramework.Gameplay.Common": "5.0.0",
           "GodotSharp": "4.8.0",
           "Microsoft.Extensions.Logging": "10.0.16",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.16"
         }
       },
+      "GeWuYou.GFramework.Godot.Acceptance": {
+        "type": "Direct",
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "8fQ4xfHM6+AjXHbrqxPOA3nsBBjsbDnjjRDji6qkNf2zygdx624bUPGLZkTKaipvi88Qst9RaBpz4zfUknb6Gg==",
+        "dependencies": {
+          "GeWuYou.GFramework.Core.Abstractions": "5.0.0",
+          "GeWuYou.GFramework.Game": "5.0.0",
+          "GeWuYou.GFramework.Game.Abstractions": "5.0.0",
+          "GeWuYou.GFramework.Gameplay.Common": "5.0.0",
+          "GeWuYou.GFramework.Godot": "5.0.0",
+          "GodotSharp": "4.8.0",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16"
+        }
+      },
       "GeWuYou.GFramework.Godot.SourceGenerators": {
         "type": "Direct",
-        "requested": "[4.1.1, )",
-        "resolved": "4.1.1",
-        "contentHash": "vxwk8XsmOs4yNUHVz6FCRxmLXZ4lrVzBOUxqr9PDEgIdqHOWE7MhBPDlcv3mQs1q9rN4d2NIg0iyAifsV17fhw=="
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "r6QIeB1vK0MKMF999hd130C6kQFsH0j/ikOaEzZFMXI2TnDhZ/DUZb1hjomQvCo7H/YCXfw8n/WI80/xJMBQ0A=="
       },
       "GeWuYou.GFramework.Godot.Vfx": {
         "type": "Direct",
-        "requested": "[4.1.1, )",
-        "resolved": "4.1.1",
-        "contentHash": "qCYtYtJUmRwwLWS0UlBRc9MqGBodi2njU1TXqsBZn0IxyJO72w+KUXQrm4RCGTVGV48ghudMdn7EsW2eJ0VjJQ==",
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "kbGHHGF1NfAnS+sI386T6E6y0bDePIVmoLOQ8M94tWtWpSxJuKt14Si8kven6+Yb3TgHe3i8HUDJVu7LAJHbcQ==",
         "dependencies": {
-          "GeWuYou.GFramework.Gameplay.Common": "4.1.1",
-          "GeWuYou.GFramework.Godot": "4.1.1",
+          "GeWuYou.GFramework.Gameplay.Common": "5.0.0",
+          "GeWuYou.GFramework.Godot": "5.0.0",
           "GodotSharp": "4.8.0"
         }
       },
@@ -96,22 +111,17 @@
       },
       "GeWuYou.GFramework.Game": {
         "type": "Transitive",
-        "resolved": "4.1.1",
-        "contentHash": "0Bc7Jg4d3je5Av9bERMeKmZtbzenTQHV0+AF5poPrD/NISDi39cYQptRGKkxnj9Spi7Hd7bPuKMeDYILfMa3Lg==",
+        "resolved": "5.0.0",
+        "contentHash": "wAxaD2lG+ZHayrwsgkkBGphEwT6RA0ajxydFWErlBwZ95L2J9sIJ8gSBUGkb6id3hZbUizPjejzXE3ibjxeN1Q==",
         "dependencies": {
-          "GeWuYou.GFramework.Core": "4.1.1",
-          "GeWuYou.GFramework.Game.Abstractions": "4.1.1"
+          "GeWuYou.GFramework.Core": "5.0.0",
+          "GeWuYou.GFramework.Game.Abstractions": "5.0.0"
         }
       },
       "GeWuYou.GFramework.Gameplay.Common": {
         "type": "Transitive",
-        "resolved": "4.1.1",
-        "contentHash": "xp06OQRxzpPYiQvXy5FyV4FtnYKeKK9Ohmb82t4QkAUoq0no9k/jWRI1zaqwikr8QcSveOTAV+ffc1Dw3t9Gsg=="
-      },
-      "GeWuYou.GFramework.Gameplay.Timing": {
-        "type": "Transitive",
-        "resolved": "4.1.1",
-        "contentHash": "5ovMhDB8MyRlA9nGPxpMjMk2as2H1GTyrYESH02rYMPcE2KhZKxTlsVlD+GvdWdk4k9aMf4nIN7LSFQgNIriBA=="
+        "resolved": "5.0.0",
+        "contentHash": "k/yHRbzYnntBaWjzzvd2OOaW78NFyeLU7gXsTLXJNO77wyNJpe46OU3vx7syz1xmJxitatcC17AB098nBKlkHg=="
       },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "Transitive",
@@ -161,7 +171,7 @@
       "templategame.core": {
         "type": "Project",
         "dependencies": {
-          "GeWuYou.GFramework.Gameplay.Common": "[4.1.1, )"
+          "GeWuYou.GFramework.Gameplay.Common": "[5.0.0, )"
         }
       }
     },

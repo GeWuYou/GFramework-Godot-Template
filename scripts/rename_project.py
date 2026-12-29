@@ -18,7 +18,6 @@ SKIP_DIRS = frozenset({
     ".git", ".godot", ".local", ".idea", ".vscode", ".mono",
     "bin", "obj", "artifacts", "exports", "__pycache__",
 })
-SKIP_PREFIXES = ("scripts/gframework_game_tools/",)
 RENAME_TOOL_FILES = (
     "scripts/rename_project.py",
     "scripts/tests/test_rename_project.py",
@@ -116,11 +115,7 @@ def validate_config(args: argparse.Namespace) -> RenameConfig:
 
 def _is_skipped_rel(rel_posix: str) -> bool:
     parts = Path(rel_posix).parts
-    if any(part in SKIP_DIRS for part in parts):
-        return True
-    if rel_posix == "scripts/gframework_game_tools":
-        return True
-    return any(rel_posix.startswith(prefix) for prefix in SKIP_PREFIXES)
+    return any(part in SKIP_DIRS for part in parts)
 
 
 def _is_binary(path: Path, raw: bytes) -> bool:
@@ -226,6 +221,21 @@ jobs:
         with:
           dotnet-version: |
             10.0.403
+      - name: Install gframework-game-tools 2.0.0
+        shell: bash
+        env:
+          GFT_WHEEL_URL: https://github.com/GeWuYou/GFramework/releases/download/v5.0.0/gframework_game_tools-2.0.0-py3-none-any.whl
+          GFT_WHEEL_SHA256: 96aff5175428b1311864a67a09336f762a48ea19dd7bcc4feb0cb0184c21259b
+        run: |
+          set -euo pipefail
+          venv_dir="$RUNNER_TEMP/gft-venv"
+          wheel_path="$RUNNER_TEMP/gframework_game_tools-2.0.0-py3-none-any.whl"
+          python3 -m venv "$venv_dir"
+          curl -fsSL "$GFT_WHEEL_URL" -o "$wheel_path"
+          echo "${{GFT_WHEEL_SHA256}}  ${{wheel_path}}" | sha256sum -c -
+          "$venv_dir/bin/python" -m pip install --no-deps "$wheel_path"
+          echo "$venv_dir/bin" >> "$GITHUB_PATH"
+          "$venv_dir/bin/gft" --version
       - name: Restore NuGet package cache
         uses: https://github.com/actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:

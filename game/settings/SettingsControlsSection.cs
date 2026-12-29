@@ -38,8 +38,7 @@ internal sealed class SettingsControlsSection(
         _bindingDraft = settings.CreateInputBindingDraft(settings.InputBindings.Overrides);
 
         var page = SettingsSectionUiHelpers.CreatePageColumn();
-        var header = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        header.AddThemeConstantOverride("separation", 12);
+        var header = new HBoxContainer { ThemeTypeVariation = "HBoxStandard", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 
         _headerTitle = rows.CreateSectionHeader(string.Empty);
         _headerTitle.Name = "ControlsHeaderLabel";

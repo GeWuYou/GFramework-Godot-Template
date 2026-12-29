@@ -2,7 +2,7 @@ using Godot;
 using TemplateGame.App;
 using TemplateGame.Audio;
 using TemplateGame.Localization;
-using static GFramework.Godot.Testing.GodotAcceptance;
+using static GFramework.Godot.Acceptance.GodotAcceptance;
 
 namespace TemplateGame.Acceptance;
 

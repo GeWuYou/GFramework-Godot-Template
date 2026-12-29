@@ -1,9 +1,11 @@
 using System.IO;
 using System.IO.Compression;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using GFramework.Core.Abstractions.Storage;
 using GFramework.Game.Abstractions.Input;
 using GFramework.Game.Abstractions.Setting;
 using GFramework.Game.Abstractions.Setting.Data;
-using GFramework.Game.Abstractions.Storage;
 using GFramework.Game.Runtime;
 using GFramework.Game.SourceGenerators.Abstractions;
 using GFramework.Game.Storage;
@@ -14,7 +16,7 @@ using TemplateGame.App;
 using TemplateGame.Localization;
 using TemplateGame.Presentation;
 using TemplateGame.Settings;
-using static GFramework.Godot.Testing.GodotAcceptance;
+using static GFramework.Godot.Acceptance.GodotAcceptance;
 using JsonSerializer = GFramework.Game.Serializer.JsonSerializer;
 
 namespace TemplateGame.Acceptance;
@@ -27,7 +29,9 @@ internal static partial class SettingsCompatibilitySmoke
 {
     internal static async Task VerifyAsync(GameRoot root)
     {
-        var serializer = new JsonSerializer();
+        var serializer = new JsonSerializer(JsonTypeInfoResolver.Combine(
+            GameSettingsJsonContext.Default,
+            SmokeSettingsJsonContext.Default));
         var dispatcher = new SynchronizationContextGameDispatcher(
             SynchronizationContext.Current ?? throw new InvalidOperationException("Missing Godot synchronization context."));
 
@@ -43,21 +47,12 @@ internal static partial class SettingsCompatibilitySmoke
         SynchronizationContextGameDispatcher dispatcher)
     {
         var storage = new InMemoryStorage(serializer);
-        var legacyPrefJson = serializer.Serialize(new
-        {
-            Version = 1,
-            Language = "en",
-            ShowFpsCounter = true,
-            DeprecatedRemovedField = 999
-        });
-        storage.Write(GameSettingsService.SettingsPath, new
-        {
-            Version = 1,
-            Sections = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["gameplay_preference"] = legacyPrefJson
-            }
-        });
+        const string legacyJson = """
+            {"Version":1,"Sections":{"gameplay_preference":"{\"Version\":1,\"Language\":\"en\",\"ShowFpsCounter\":true,\"DeprecatedRemovedField\":999}"}}
+            """;
+        await storage.WriteSnapshotAsync(
+            GameSettingsService.SettingsPath,
+            new StorageSnapshot(System.Text.Encoding.UTF8.GetBytes(legacyJson))).ConfigureAwait(true);
 
         var settings = new GameSettingsService();
         try
@@ -273,7 +268,7 @@ internal static partial class SettingsCompatibilitySmoke
             throw new InvalidOperationException("Corrupt settings file must be reported and preserved intact.");
         }
 
-        var failingStorage = new InMemoryStorage();
+        var failingStorage = new FailingWriteStorage(new InMemoryStorage(serializer));
         var saveWarnings = new List<string>();
         var failing = new GameSettingsService { ReportWarning = saveWarnings.Add };
         try
@@ -363,5 +358,24 @@ internal static partial class SettingsCompatibilitySmoke
         public Type DataType { get; } = typeof(SmokeCustomSectionSettings);
         public Task ApplyAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public void Reset() => model.GetData<SmokeCustomSectionSettings>().Reset();
+    }
+
+    [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+    [JsonSerializable(typeof(SmokeCustomSectionSettings))]
+    private sealed partial class SmokeSettingsJsonContext : JsonSerializerContext;
+
+    private sealed class FailingWriteStorage(IStorage inner) : IStorage
+    {
+        public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken = default) => inner.ExistsAsync(key, cancellationToken);
+        public Task<T> ReadAsync<T>(string key, CancellationToken cancellationToken = default) => inner.ReadAsync<T>(key, cancellationToken);
+        public Task WriteAsync<T>(string key, T value, CancellationToken cancellationToken = default) => throw new IOException("Simulated write failure.");
+        public Task DeleteAsync(string key, CancellationToken cancellationToken = default) => inner.DeleteAsync(key, cancellationToken);
+        public Task<IReadOnlyList<string>> ListDirectoriesAsync(string path = "", CancellationToken cancellationToken = default) => inner.ListDirectoriesAsync(path, cancellationToken);
+        public Task<IReadOnlyList<string>> ListFilesAsync(string path = "", CancellationToken cancellationToken = default) => inner.ListFilesAsync(path, cancellationToken);
+        public Task<bool> DirectoryExistsAsync(string path, CancellationToken cancellationToken = default) => inner.DirectoryExistsAsync(path, cancellationToken);
+        public Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default) => inner.CreateDirectoryAsync(path, cancellationToken);
+        public Task<StorageSnapshot> ReadSnapshotAsync(string key, CancellationToken cancellationToken = default) => inner.ReadSnapshotAsync(key, cancellationToken);
+        public Task WriteSnapshotAsync(string key, StorageSnapshot snapshot, CancellationToken cancellationToken = default) => throw new IOException("Simulated write failure.");
+        public Task<bool> TryCreateSnapshotAsync(string key, StorageSnapshot snapshot, CancellationToken cancellationToken = default) => throw new IOException("Simulated write failure.");
     }
 }

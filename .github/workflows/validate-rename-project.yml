@@ -53,6 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f "$SMOKE_PROJECT_NAME.sln"
+          test -f "game_tools.toml"
           test -f "src/$SMOKE_PROJECT_NAME.Core/$SMOKE_PROJECT_NAME.Core.csproj"
           test -f "game/$SMOKE_PROJECT_NAME.csproj"
           test -f "tests/$SMOKE_PROJECT_NAME.Core.Tests/$SMOKE_PROJECT_NAME.Core.Tests.csproj"
@@ -69,8 +70,7 @@ jobs:
             --exclude-dir=.git \
             --exclude-dir=.godot \
             --exclude-dir=bin \
-            --exclude-dir=obj \
-            --exclude-dir=gframework_game_tools; then
+            --exclude-dir=obj; then
             echo "Residual template tokens remain after rename"
             exit 1
           fi
@@ -132,6 +132,7 @@ jobs:
         run: |
           $requiredPaths = @(
               "$env:SMOKE_PROJECT_NAME.sln",
+              "game_tools.toml",
               "src/$env:SMOKE_PROJECT_NAME.Core/$env:SMOKE_PROJECT_NAME.Core.csproj",
               "game/$env:SMOKE_PROJECT_NAME.csproj",
               "tests/$env:SMOKE_PROJECT_NAME.Core.Tests/$env:SMOKE_PROJECT_NAME.Core.Tests.csproj"
@@ -158,7 +159,7 @@ jobs:
           }
 
           $matches = Get-ChildItem -Path . -File -Recurse |
-              Where-Object { $_.FullName -notmatch '[\\/](\.git|\.godot|bin|obj|gframework_game_tools)[\\/]' } |
+              Where-Object { $_.FullName -notmatch '[\\/](\.git|\.godot|bin|obj)[\\/]' } |
               Select-String -CaseSensitive -Pattern 'TemplateGame', 'template_game', 'templategame', 'TEMPLATE_GAME_SMOKE_PASS', 'TEMPLATE_GAME_EXPORT_OPENING_PASS'
 
           if ($matches) {

@@ -1,3 +1,4 @@
+using GFramework.Gameplay.Common;
 using Godot;
 
 namespace TemplateGame.Menu;
@@ -68,21 +69,21 @@ internal static class MainMenuScrimRenderer
     internal static List<MenuAmbientParticle> CreateInitialParticles(int count = 28)
     {
         var particles = new List<MenuAmbientParticle>(count);
-        var rng = new Random(202604);
+        var rng = new DeterministicRandom(202604);
         for (var i = 0; i < count; i++)
         {
             var bright = i % 3 == 0;
             var x = bright
-                ? 520f + ((float)rng.NextDouble() * 1360f)
-                : 60f + ((float)rng.NextDouble() * 1760f);
-            var y = (float)rng.NextDouble() * 1080f;
-            var vx = bright ? -10f - ((float)rng.NextDouble() * 12f) : -4f + ((float)rng.NextDouble() * 8f);
-            var vy = -10f - ((float)rng.NextDouble() * 18f);
+                ? 520f + (rng.NextSingle() * 1360f)
+                : 60f + (rng.NextSingle() * 1760f);
+            var y = rng.NextSingle() * 1080f;
+            var vx = bright ? -10f - (rng.NextSingle() * 12f) : -4f + (rng.NextSingle() * 8f);
+            var vy = -10f - (rng.NextSingle() * 18f);
             var color = bright
                 ? AccentSlate with { A = 0.42f }
                 : SteelHairline with { A = 0.28f };
-            var radius = 1.2f + ((float)rng.NextDouble() * 1.8f);
-            var phase = (float)(rng.NextDouble() * Math.PI * 2.0);
+            var radius = 1.2f + (rng.NextSingle() * 1.8f);
+            var phase = rng.NextSingle() * MathF.Tau;
             particles.Add(new MenuAmbientParticle(new Vector2(x, y), new Vector2(vx, vy), color, radius, phase));
         }
 

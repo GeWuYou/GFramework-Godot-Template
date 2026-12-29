@@ -201,7 +201,12 @@ public partial class MainMenu : Control
 
     private void BuildLeftRail()
     {
-        _leftRailMargin = new MarginContainer { Name = "LeftRailMargin", MouseFilter = MouseFilterEnum.Ignore };
+        _leftRailMargin = new MarginContainer
+        {
+            Name = "LeftRailMargin",
+            ThemeTypeVariation = "LeftRailMargin",
+            MouseFilter = MouseFilterEnum.Ignore
+        };
         _leftRailMargin.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
         _leftRailMargin.OffsetRight = 460f;
         AddChild(_leftRailMargin);
@@ -212,10 +217,10 @@ public partial class MainMenu : Control
         _railColumn = new VBoxContainer
         {
             Name = "MenuRailColumn",
+            ThemeTypeVariation = "MenuRailColumn",
             CustomMinimumSize = new Vector2(340f, 0f),
             Alignment = BoxContainer.AlignmentMode.Center
         };
-        _railColumn.AddThemeConstantOverride("separation", 10);
         center.AddChild(_railColumn);
 
         BuildHeaderBlock(_railColumn);
@@ -358,13 +363,8 @@ public partial class MainMenu : Control
         }
 
         var compact = Size.Y > 1f && Size.Y <= 780f;
-        var padX = compact ? 40 : 64;
-        var padY = compact ? 24 : 44;
-        _leftRailMargin.AddThemeConstantOverride("margin_left", padX);
-        _leftRailMargin.AddThemeConstantOverride("margin_right", 24);
-        _leftRailMargin.AddThemeConstantOverride("margin_top", padY);
-        _leftRailMargin.AddThemeConstantOverride("margin_bottom", padY);
-        _railColumn.AddThemeConstantOverride("separation", compact ? 8 : 12);
+        _leftRailMargin.ThemeTypeVariation = compact ? "LeftRailMarginCompact" : "LeftRailMargin";
+        _railColumn.ThemeTypeVariation = compact ? "MenuRailColumnCompact" : "MenuRailColumn";
         _startButton.ApplyCompactHeight(compact);
         _settingsButton.ApplyCompactHeight(compact);
         _quitButton.ApplyCompactHeight(compact);

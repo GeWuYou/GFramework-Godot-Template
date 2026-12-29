@@ -4,9 +4,9 @@
     "net10.0": {
       "GeWuYou.GFramework.Analyzers": {
         "type": "Direct",
-        "requested": "[4.1.1, )",
-        "resolved": "4.1.1",
-        "contentHash": "D2NOYLNOXW+QMqXpchAO0PdHTKIz+1H2V3uhIdPR3ShR1m4HGg+7LXpd0J73NcHOsLz2UPgdIVkEZ1+rRFx2rQ=="
+        "requested": "[5.0.0, )",
+        "resolved": "5.0.0",
+        "contentHash": "AVZ8eMySHEvgMl3pQdcEkUsrz8sXGMe2cex0vRkLKYoXeuV5IJwSlGDc+62oczDPWe8Bl1RwtYpzZ95QVNKlUw=="
       },
       "Meziantou.Analyzer": {
         "type": "Direct",
@@ -44,8 +44,8 @@
       },
       "GeWuYou.GFramework.Gameplay.Common": {
         "type": "Transitive",
-        "resolved": "4.1.1",
-        "contentHash": "xp06OQRxzpPYiQvXy5FyV4FtnYKeKK9Ohmb82t4QkAUoq0no9k/jWRI1zaqwikr8QcSveOTAV+ffc1Dw3t9Gsg=="
+        "resolved": "5.0.0",
+        "contentHash": "k/yHRbzYnntBaWjzzvd2OOaW78NFyeLU7gXsTLXJNO77wyNJpe46OU3vx7syz1xmJxitatcC17AB098nBKlkHg=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -124,7 +124,7 @@
       "templategame.core": {
         "type": "Project",
         "dependencies": {
-          "GeWuYou.GFramework.Gameplay.Common": "[4.1.1, )"
+          "GeWuYou.GFramework.Gameplay.Common": "[5.0.0, )"
         }
       }
     }

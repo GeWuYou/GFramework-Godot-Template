@@ -1,0 +1,63 @@
+[project]
+name = "TemplateGame"
+cache_namespace = "templategame"
+solution = "TemplateGame.sln"
+game_csproj = "game/TemplateGame.csproj"
+core_csproj = "src/TemplateGame.Core/TemplateGame.Core.csproj"
+tests_csproj = ["tests/*/*.csproj"]
+godot_project_dir = "game"
+smoke_marker = "TEMPLATE_GAME_SMOKE_PASS"
+export_smoke_marker = "TEMPLATE_GAME_EXPORT_OPENING_PASS"
+godot_version = "4.8"
+dotnet_sdk = "10.0.403"
+
+[paths]
+artifacts_dir = "artifacts"
+logs_dir = "artifacts/logs"
+locale_dir = "game/localization"
+localization_manifest = "scripts/localization/domains.json"
+ui_theme_path = "game/presentation/template_theme.tres"
+ui_scenes = ["game"]
+ui_chrome_dir = "game"
+python_tests_dir = "scripts/tests"
+
+[gates]
+python_tests = true
+
+[gates.file_size]
+enabled = true
+no_baseline = true
+excluded_prefixes = ["game/addons/"]
+
+[gates.localization]
+enabled = true
+ref_check = true
+call_heads = ["GameText.Tr", "GameText.Fmt", "TranslationServer.Translate"]
+check_unused_keys = true
+
+[gates.l10n_hygiene]
+enabled = true
+source_dirs = ["game"]
+manifest = "scripts/localization/domains.json"
+
+[gates.ui_theme]
+enabled = true
+scene_dirs = ["game"]
+theme_files = ["game/presentation/template_theme.tres"]
+max_inline_overrides = 0
+min_font_size = 12
+
+[gates.ui_chrome]
+enabled = true
+resource_dirs = ["game"]
+
+[export]
+default_output_dir = "artifacts/exports"
+presets = { win-x64 = "Windows Desktop", linux-x64 = "Linux" }
+verify_clean_output = true
+release_restore_runtimes = ["win-x64", "linux-x64"]
+
+[release]
+pre_1_0 = true
+tag_prefix = "v"
+provider = "github"

@@ -88,10 +88,10 @@ public partial class SceneTransitionOverlay : GodotSceneTransitionCurtain
         _headingLabel = new Label
         {
             Name = "TransitionHeadingLabel",
+            ThemeTypeVariation = "TitleLabel",
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _headingLabel.AddThemeFontSizeOverride("font_size", 24);
         _tipLayer.AddChild(_headingLabel);
     }
 }

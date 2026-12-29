@@ -188,8 +188,7 @@ public partial class GameplayScreen : Control
         };
         center.AddChild(card);
 
-        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        column.AddThemeConstantOverride("separation", 14);
+        var column = new VBoxContainer { ThemeTypeVariation = "VBoxSpacious", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         card.AddChild(column);
 
         _headingLabel = new Label
@@ -232,8 +231,7 @@ public partial class GameplayScreen : Control
 
     private void BuildActionsRow(VBoxContainer parent)
     {
-        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        row.AddThemeConstantOverride("separation", 12);
+        var row = new HBoxContainer { ThemeTypeVariation = "HBoxStandard", Alignment = BoxContainer.AlignmentMode.Center };
         parent.AddChild(row);
 
         _advanceTurnButton = CreateActionButton("AdvanceTurnButton", "PrimaryButton", OnAdvanceTurnPressed);

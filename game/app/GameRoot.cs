@@ -6,10 +6,10 @@ using GFramework.Gameplay.Common.Commands;
 using GFramework.Core.Abstractions.Serializer;
 using GFramework.Core.Abstractions.Storage;
 using GFramework.Game.Abstractions.Runtime;
+using GFramework.Godot.Acceptance;
 using GFramework.Godot.Generated;
 using GFramework.Godot.Host;
 using GFramework.Godot.Input;
-using GFramework.Godot.Testing;
 using GFramework.Godot.UI;
 using Godot;
 using TemplateGame.Acceptance;
@@ -17,7 +17,6 @@ using TemplateGame.Audio;
 using TemplateGame.Menu;
 using TemplateGame.Presentation;
 using TemplateGame.Settings;
-using JsonSerializer = GFramework.Game.Serializer.JsonSerializer;
 
 namespace TemplateGame.App;
 
@@ -126,7 +125,7 @@ public partial class GameRoot : GodotGameHost
         Transition = new SceneTransitionOverlay { Name = "SceneTransitionOverlay" };
         AddChild(Transition);
 
-        var serializer = new JsonSerializer();
+        var serializer = GameSettingsJsonContext.CreateSerializer();
         Serializer = serializer;
         Documents = Acceptance.CreateStorage(serializer);
 

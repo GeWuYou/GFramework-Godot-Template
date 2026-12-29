@@ -1,27 +1,28 @@
 # GFramework-Godot-Template
 
-A modern **Godot 4.8 (.NET)** + **.NET 10** + **GFramework 4.1.1** game template with a strict 3-project architecture, compile-time Roslyn quality gates, deterministic locked NuGet restores, multi-domain `.po` localization, and cross-platform headless/Xvfb verification tooling.
+A modern **Godot 4.8 (.NET)** + **.NET 10** + **GFramework 5.0.0** game template with a strict 3-project architecture, compile-time Roslyn quality gates (`GodotGameStrict`), deterministic locked NuGet restores, multi-domain `.po` localization, and declarative `gframework-game-tools 2.0.0` (`gft` CLI) verification tooling.
 
 ## Architecture Overview
 
 ```text
 TemplateGame.sln
+├── game_tools.toml                 # Declarative gframework-game-tools 2.0.0 (gft CLI) configuration
 ├── src/TemplateGame.Core/          # Pure C# simulation, rules, and AOT-safe JSON catalog (zero Godot refs)
 ├── game/                           # Godot 4.8 .NET host, scenes, UI presentation, and gettext .po catalogs
 │   ├── TemplateGame.csproj
 │   ├── project.godot
-│   └── localization/{zh_CN,en}/common.po
+│   └── localization/{zh_CN,en}/{common,settings}.po
 ├── tests/TemplateGame.Core.Tests/  # Fast NUnit tests running purely on .NET 10 (no Godot binary needed)
-└── scripts/                        # Unified Python 3.11+ dev/verify/export/rename CLI
+└── scripts/                        # Thin dev/auto-tag wrappers, project renamer, and localization manifest
 ```
 
 ### Key Guardrails Built In
 
 - **Strict Layer Isolation**: `TemplateGame.Core` enforces `IsAotCompatible=true` and forbids `Godot.*`, `GFramework.Godot.*`, and DI container references (`GF_Arch_001`, `GF_Arch_002`).
-- **Compile-Time Analyzer Gates**: Powered by `GeWuYou.GFramework.Analyzers` (`4.1.1`), `GeWuYou.GFramework.Game.SourceGenerators` (`4.1.1`), and `Meziantou.Analyzer` (`3.0.344`) via `.editorconfig`:
+- **Compile-Time Analyzer Gates**: Powered by `GeWuYou.GFramework.Analyzers` (`5.0.0`, `GodotGameStrict` preset), `GeWuYou.GFramework.Game.SourceGenerators` (`5.0.0`), `GeWuYou.GFramework.Godot.SourceGenerators` (`5.0.0`), and `Meziantou.Analyzer` (`3.0.344`) via `.editorconfig`:
   - File and method ceilings (`GF_Size_001`–`GF_Size_003`, `MA0051`).
   - Zero runtime reflection / trim-safe serialization (`GF_Reflect_001`, `IL2026`, `IL3050`, `IL2060`, `IL2070`, `IL2075`).
-  - Godot UI, input-action, and async lifecycle safety (`GF_Godot_001`, `GF_Godot_002`, `GF_Life_001`–`GF_Life_003`).
+  - Determinism, Godot UI, input-action, and async lifecycle safety (`GF_Det_001`, `GF_Godot_001`–`GF_Godot_004`, `GF_Life_001`–`GF_Life_003`).
 - **Multi-Profile Locked Restores**: Separate NuGet lockfiles for `Debug`, `Release`, and `ExportRelease` (`win-x64` / `linux-x64`) prevent Godot editor restores from clobbering release or export dependency graphs.
 - **Multi-Domain Gettext Localization**: Sorted `.po` catalogs under `game/localization/<locale>/<domain>.po` validated for key parity, placeholder arity, Han-character leaks, and C# call-site references.
 - **Non-Intrusive Verification**: Headless `--import` and `--smoke` checks run without opening desktop windows; Linux screenshot captures isolate inside `xvfb-run` by default.
@@ -29,10 +30,16 @@ TemplateGame.sln
 ## Prerequisites
 
 - **.NET SDK `10.0.403`** (pinned in `global.json`) with the `.NET 10` runtime.
-- **Python `3.11+`** (pure stdlib; no `pip install` required).
+- **Python `3.11+`** with **`gframework-game-tools 2.0.0`** installed (zero third-party runtime dependencies):
+  ```bash
+  curl -fsSL https://github.com/GeWuYou/GFramework/releases/download/v5.0.0/gframework_game_tools-2.0.0-py3-none-any.whl -o gframework_game_tools-2.0.0-py3-none-any.whl
+  echo '96aff5175428b1311864a67a09336f762a48ea19dd7bcc4feb0cb0184c21259b  gframework_game_tools-2.0.0-py3-none-any.whl' | sha256sum -c -
+  python3 -m pip install --no-deps gframework_game_tools-2.0.0-py3-none-any.whl
+  gft --version
+  ```
 - **Godot `4.8` (.NET / Mono)** — install automatically into a verified per-user cache with:
   ```bash
-  python3 scripts/dev.py bootstrap-tools
+  gft bootstrap-tools
   ```
 - *(Optional, Linux screenshot capture)* `xvfb-run` (`xvfb` package) for offscreen visual smoke captures.
 
@@ -66,25 +73,26 @@ python3 scripts/dev.py restore --configuration ExportRelease --runtime linux-x64
 
 ### 2. Run Development & Verification Commands
 
-All workflows go through `scripts/dev.py`:
+All workflows run through `gft` (configured by `game_tools.toml`) or its thin compatibility wrapper `python3 scripts/dev.py`:
 
 | Command | Purpose |
 | :--- | :--- |
-| `python3 scripts/dev.py doctor` | Verify `.NET 10.0.403`, Godot `4.8.stable.mono`, and export templates |
-| `python3 scripts/dev.py bootstrap-tools` | Download and SHA-512-verify Godot `4.8` .NET into the user cache |
-| `python3 scripts/dev.py bootstrap-templates --platform desktop` | Download and verify Godot `4.8` .NET export templates |
-| `python3 scripts/dev.py check` | **Fast prototype check**: file sizes, doctor, Release restore/build/test, Godot import & headless smoke |
-| `python3 scripts/dev.py check --release` | **Release-grade check**: adds localization, UI theme/chrome, localization hygiene, and `ExportRelease` (`win-x64`, `linux-x64`) lockfile checks |
-| `python3 scripts/dev.py check-file-size --report` | Verify Python and `.gdshader` file-size ceilings |
-| `python3 scripts/dev.py check-localization` | Validate `.po` catalogs, key parity, placeholders, unused keys, and C# references |
-| `python3 scripts/dev.py check-ui-theme` | Validate `.tscn` inline overrides, declared theme variations, and minimum 12px font size |
-| `python3 scripts/dev.py check-ui-chrome` | Validate UI chrome `StyleBox` margins, 9-slice integrity, and `ScrollContainer` clipping |
-| `python3 scripts/dev.py check-l10n-hygiene` | Detect hardcoded C# UI text literals and `.po` whitespace drift |
-| `python3 scripts/dev.py format-localization` | Sort `.po` catalogs in UTF-16 Ordinal order and sync `game/project.godot` |
-| `python3 scripts/dev.py smoke --capture artifacts/smoke.png` | Run isolated offscreen capture (`xvfb-run` on Linux; pass `--desktop` only when explicitly approved) |
-| `python3 scripts/dev.py run` / `editor` | Launch the game or Godot editor with tracked runtime ownership receipts |
-| `python3 scripts/dev.py export --preset "Linux" --output exports/game.x86_64` | Export a clean release build and reject leaked `.pdb`/`.xml`/internal artifacts |
-| `python3 scripts/dev.py export-smoke --artifact exports/game.x86_64` | Verify exported executable + `.pck` layout and run headless `--export-opening-smoke` |
+| `gft doctor` | Verify `.NET 10.0.403`, Godot `4.8.stable.mono`, and export templates |
+| `gft bootstrap-tools` | Download and SHA-512-verify Godot `4.8` .NET into the user cache |
+| `gft bootstrap-templates --platform desktop` | Download and verify Godot `4.8` .NET export templates |
+| `gft check` | **Full local check**: static gates, doctor, Release restore/build/test, Godot import & headless smoke |
+| `gft check --release` | **Release-grade check**: adds locked `ExportRelease` (`win-x64`, `linux-x64`) lockfile checks |
+| `gft check --gates-only` | Run only static quality gates (`check-file-size`, localization, UI theme/chrome, l10n hygiene) |
+| `gft check-file-size --report` | Verify Python and `.gdshader` file-size ceilings |
+| `gft check-localization` | Validate `.po` catalogs, key parity, placeholders, unused keys, and C# references |
+| `gft check-ui-theme` | Validate `.tscn` inline overrides, declared theme variations, and minimum 12px font size |
+| `gft check-ui-chrome` | Validate UI chrome `StyleBox` margins, 9-slice integrity, and `ScrollContainer` clipping |
+| `gft check-l10n-hygiene` | Detect hardcoded C# UI text literals and `.po` whitespace drift |
+| `gft format-localization` | Sort `.po` catalogs in UTF-16 Ordinal order and sync `game/project.godot` |
+| `gft smoke --capture artifacts/smoke.png` | Run isolated offscreen capture (`xvfb-run` on Linux; pass `--desktop` only when explicitly approved) |
+| `gft run` / `editor` | Launch the game or Godot editor with tracked runtime ownership receipts |
+| `gft export --preset "Linux" --output exports/game.x86_64` | Export a clean release build and reject leaked `.pdb`/`.xml`/internal artifacts |
+| `gft export-smoke --artifact exports/game.x86_64` | Verify exported executable + `.pck` layout and run headless `--export-opening-smoke` |
 
 ## Documentation
 

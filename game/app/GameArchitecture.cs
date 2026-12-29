@@ -56,7 +56,14 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
             host,
             host.Transition,
             skipAnimation: host.IsSmokeMode,
-            wireInputBridge: true);
+            options: new GodotRuntimeOptions
+            {
+                WireUiInputBridge = true,
+                UiInputBridge = new GodotUiInputBridgeOptions
+                {
+                    UnhandledCancelAsync = HandleUnhandledCancelAsync
+                }
+            });
 
         services.AddSingleton(provider => new GameApplication(
             provider.GetRequiredService<GameSession>(),
@@ -81,11 +88,13 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
         routes.RegisterGodotRetained(
             GameApplication.PauseMenuRoute,
             host.PauseMenuModal,
-            host.PauseMenuModal.BindRouteContext);
+            host.PauseMenuModal.BindRouteContext,
+            ownsControl: false);
         routes.RegisterGodotRetained(
             GameApplication.SettingsModalRoute,
             host.SettingsModal,
-            host.SettingsModal.BindRouteContext);
+            host.SettingsModal.BindRouteContext,
+            ownsControl: false);
         return routes;
     }
 
@@ -117,7 +126,7 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
         {
             _application = Services.GetRequiredService<GameApplication>();
             host.AttachApplication(_application);
-            ConfigureUiRootAndBridge();
+            ConfigureUiRootScrims();
             await _application.StartAsync().ConfigureAwait(true);
         }, cancellationToken));
 
@@ -130,7 +139,7 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
             }
         }));
 
-    private void ConfigureUiRootAndBridge()
+    private void ConfigureUiRootScrims()
     {
         host.HostUiRoot.ConfigureRouteScrim(
             GameApplication.PauseMenuRoute.Key,
@@ -142,16 +151,13 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
             scrimColor: new Color(0.02f, 0.03f, 0.05f, 0.78f),
             dismissOnClick: false,
             enabled: true);
+    }
 
-        if (host.HostUiRoot.GetNodeOrNull<GodotUiInputBridge>("GodotUiInputBridge") is { } bridge)
+    private async Task HandleUnhandledCancelAsync()
+    {
+        if (_application?.Screen is not null && !host.PauseMenuModal.IsOpen && !host.SettingsModal.IsOpen)
         {
-            bridge.UnhandledCancelAsync = async () =>
-            {
-                if (_application?.Screen is not null && !host.PauseMenuModal.IsOpen && !host.SettingsModal.IsOpen)
-                {
-                    await _application.OpenPauseMenuAsync().ConfigureAwait(true);
-                }
-            };
+            await _application.OpenPauseMenuAsync().ConfigureAwait(true);
         }
     }
 }
