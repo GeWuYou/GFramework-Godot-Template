@@ -38,10 +38,11 @@ public sealed partial class GameAudioService : GodotAudioService
     /// <summary>程序化音效采样率（Hz）。</summary>
     public const int ProceduralSampleRate = 22050;
 
-    private const string HoverCueId = "ui.hover";
-    private const string ClickCueId = "ui.click";
-    private const string BackCueId = "ui.back";
-    private const string DisabledCueId = "ui.disabled";
+    internal const string UiHover = "ui.hover";
+    internal const string UiClick = "ui.click";
+    internal const string UiBack = "ui.back";
+    internal const string UiDisabled = "ui.disabled";
+    internal const string UiFocus = "ui.focus";
     private const string SfxPreviewCueId = "preview.sfx";
     private const string AmbientPreviewCueId = "preview.ambient";
     private const string AmbientPreviewGroup = "ambient_preview";
@@ -136,19 +137,20 @@ public sealed partial class GameAudioService : GodotAudioService
     protected override void OnAudioReady()
     {
         base.OnAudioReady();
-        RegisterSfx(HoverCueId, CreateCueStream(UiCue.Hover));
-        RegisterSfx(ClickCueId, CreateCueStream(UiCue.Click));
-        RegisterSfx(BackCueId, CreateCueStream(UiCue.Back));
-        RegisterSfx(DisabledCueId, CreateCueStream(UiCue.Back));
+        RegisterSfx(UiHover, CreateCueStream(UiCue.Hover));
+        RegisterSfx(UiFocus, CreateCueStream(UiCue.Hover));
+        RegisterSfx(UiClick, CreateCueStream(UiCue.Click));
+        RegisterSfx(UiBack, CreateCueStream(UiCue.Back));
+        RegisterSfx(UiDisabled, CreateCueStream(UiCue.Back));
         RegisterSfx(SfxPreviewCueId, CreatePreviewStream(AudioPreviewChannel.Sfx));
         RegisterSfx(AmbientPreviewCueId, CreatePreviewStream(AudioPreviewChannel.Ambient));
     }
 
     private static string ToCueId(UiCue cue) => cue switch
     {
-        UiCue.Hover => HoverCueId,
-        UiCue.Back => BackCueId,
-        _ => ClickCueId
+        UiCue.Hover => UiHover,
+        UiCue.Back => UiBack,
+        _ => UiClick
     };
 
     private static GodotAudioServiceOptions CreateOptions()

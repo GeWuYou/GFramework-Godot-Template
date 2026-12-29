@@ -17,20 +17,4 @@ public static class GameVersion
     public static string Display => GameVersionFormatter.FormatDisplay(
         BuildVersionInfo.Version,
         BuildVersionInfo.GitCommitShort);
-
-    /// <summary>将原始版本字符串格式化为带 <c>v</c> 前缀的紧凑展示文本。</summary>
-    /// <param name="raw">原始版本号字符串。</param>
-    /// <returns>格式化后的展示文本。</returns>
-    public static string Format(string raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw) ||
-            string.Equals(raw.Trim(), "unknown", StringComparison.OrdinalIgnoreCase))
-        {
-            return string.Empty;
-        }
-
-        var plus = raw.IndexOf('+', StringComparison.Ordinal);
-        var commit = plus >= 0 ? raw[(plus + 1)..] : null;
-        return GameVersionFormatter.FormatDisplay(raw, commit);
-    }
 }

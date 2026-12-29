@@ -209,9 +209,9 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
                 DestructiveButtonThemeTypeVariation = "DangerButton",
                 CancelButtonThemeTypeVariation = "SecondaryButton",
                 AudioCuePlayer = _audio,
-                OpenCueId = "ui.click",
-                ConfirmCueId = "ui.click",
-                CancelCueId = "ui.back"
+                OpenCueId = GameAudioService.UiClick,
+                ConfirmCueId = GameAudioService.UiClick,
+                CancelCueId = GameAudioService.UiBack
             };
             choice = await GodotConfirmDialog.ShowStandaloneAsync(this, args, options, cts.Token).ConfigureAwait(true);
         }

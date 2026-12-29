@@ -1,6 +1,7 @@
 using GFramework.Godot.Generated;
 using GFramework.Godot.UI;
 using Godot;
+using TemplateGame.Audio;
 using TemplateGame.Localization;
 
 namespace TemplateGame.Settings;
@@ -220,8 +221,8 @@ internal sealed partial class SettingsModal
         SecondaryButtonThemeTypeVariation = "DangerButton",
         CancelButtonThemeTypeVariation = "SecondaryButton",
         AudioCuePlayer = _audio,
-        OpenCueId = "ui.click",
-        ConfirmCueId = "ui.click",
-        CancelCueId = "ui.back"
+        OpenCueId = GameAudioService.UiClick,
+        ConfirmCueId = GameAudioService.UiClick,
+        CancelCueId = GameAudioService.UiBack
     };
 }

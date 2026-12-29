@@ -23,6 +23,7 @@ public partial class GameplayScreen : Control
     private const int MaxVisibleEvents = 8;
 
     private readonly List<string> _recentEvents = [];
+    private readonly Func<GameRunCheckpoint> _checkpointSnapshotProvider;
     private GameSession? _session;
     private GameAudioService? _audio;
     private IPauseStackManager? _pauseManager;
@@ -44,6 +45,9 @@ public partial class GameplayScreen : Control
     private GodotToastStack _toastStack = null!;
     private GodotAnchoredPopover _infoPopover = null!;
     private Label _infoPopoverLabel = null!;
+
+    /// <summary>初始化玩法界面并缓存零分配检查点快照委托。</summary>
+    public GameplayScreen() => _checkpointSnapshotProvider = CreateCheckpointSnapshot;
 
     /// <summary>获取当前玩法场景是否因暂停栈（暂停菜单、设置弹窗或场景转场）处于冻结状态。</summary>
     public bool IsPaused => _pauseManager is not null &&
@@ -108,8 +112,24 @@ public partial class GameplayScreen : Control
     }
 
     /// <inheritdoc />
+    public override void _Process(double delta)
+    {
+        if (_saveService is null || _session is null || !_session.IsActive)
+        {
+            return;
+        }
+
+        var autosaveTask = _saveService.TickAutosaveAsync(delta, _checkpointSnapshotProvider);
+        if (!autosaveTask.IsCompletedSuccessfully)
+        {
+            _ = ObserveAutosaveAsync(autosaveTask);
+        }
+    }
+
+    /// <inheritdoc />
     public override void _ExitTree()
     {
+        TriggerHighPriorityAutosaveFlush();
         DetachPauseBindings();
         GameText.LocaleChanged -= RefreshLocalizedTexts;
         base._ExitTree();
@@ -168,6 +188,10 @@ public partial class GameplayScreen : Control
         if (args.Group is PauseGroup.Gameplay or PauseGroup.Global)
         {
             SyncPauseControls();
+            if (args.IsPaused)
+            {
+                TriggerHighPriorityAutosaveFlush();
+            }
         }
     }
 
@@ -329,10 +353,32 @@ public partial class GameplayScreen : Control
         }
 
         _ = _session.AdvanceTurn();
+        _saveService?.MarkCheckpointDirty();
         RefreshFromSession();
     }
 
     private void OnSaveCheckpointPressed() => _ = SaveCheckpointAsync();
+
+    internal GameRunCheckpoint CreateCheckpointSnapshot()
+    {
+        var session = _session ?? throw new InvalidOperationException("GameSession is not attached to GameplayScreen.");
+        return new GameRunCheckpoint(
+            GameRunCheckpoint.CurrentVersion,
+            session.Turn,
+            session.Score,
+            session.Lives);
+    }
+
+    internal Task<DocumentSaveResult?> FlushPendingAutosaveAsync(CancellationToken cancellationToken = default)
+    {
+        if (_saveService is null || _session is null || !_session.IsActive || !_saveService.HasPendingAutosave)
+        {
+            return Task.FromResult<DocumentSaveResult?>(null);
+        }
+
+        _saveService.MarkCheckpointDirty(highPriority: true);
+        return _saveService.FlushPendingAutosaveAsync(_checkpointSnapshotProvider, cancellationToken);
+    }
 
     internal async Task<bool> SaveCheckpointAsync(CancellationToken cancellationToken = default)
     {
@@ -341,11 +387,7 @@ public partial class GameplayScreen : Control
             return false;
         }
 
-        var snapshot = new GameRunCheckpoint(
-            GameRunCheckpoint.CurrentVersion,
-            _session.Turn,
-            _session.Score,
-            _session.Lives);
+        var snapshot = CreateCheckpointSnapshot();
         var result = await _saveService.SaveCheckpointAsync(snapshot, cancellationToken).ConfigureAwait(true);
         if (result.Succeeded)
         {
@@ -359,6 +401,49 @@ public partial class GameplayScreen : Control
             GameText.Fmt(LocalizationKeys.L10n.CommonToastCheckpointFailed, result.Error?.Message ?? result.Status.ToString()),
             ToastSeverity.Error);
         return false;
+    }
+
+    private void TriggerHighPriorityAutosaveFlush()
+    {
+        if (_saveService is null || _session is null || !_session.IsActive || !_saveService.HasPendingAutosave)
+        {
+            return;
+        }
+
+        _saveService.MarkCheckpointDirty(highPriority: true);
+        var flushTask = _saveService.FlushPendingAutosaveAsync(_checkpointSnapshotProvider);
+        if (!flushTask.IsCompletedSuccessfully)
+        {
+            _ = ObserveAutosaveAsync(flushTask);
+        }
+    }
+
+    private async Task ObserveAutosaveAsync(Task<DocumentSaveResult?> autosaveTask)
+    {
+        try
+        {
+            var result = await autosaveTask.ConfigureAwait(true);
+            if (result is { Succeeded: false } && IsInsideTree() && GodotObject.IsInstanceValid(_toastStack))
+            {
+                _toastStack.Show(
+                    GameText.Fmt(LocalizationKeys.L10n.CommonToastCheckpointFailed, result.Error?.Message ?? result.Status.ToString()),
+                    ToastSeverity.Error);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // 取消属于预期控制流。
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[GameplayScreen] Background autosave failed: {ex.Message}");
+            if (IsInsideTree() && GodotObject.IsInstanceValid(_toastStack))
+            {
+                _toastStack.Show(
+                    GameText.Fmt(LocalizationKeys.L10n.CommonToastCheckpointFailed, ex.Message),
+                    ToastSeverity.Error);
+            }
+        }
     }
 
     private void OnInfoPressed()

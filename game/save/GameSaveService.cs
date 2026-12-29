@@ -3,6 +3,7 @@ using GFramework.Core.Abstractions.Storage;
 using GFramework.Game.Abstractions.Data;
 using GFramework.Game.Data;
 using GFramework.Game.Storage;
+using GFramework.Gameplay.Common.Persistence;
 using TemplateGame.Settings;
 
 namespace TemplateGame.Save;
@@ -25,15 +26,21 @@ internal sealed record GameRunCheckpoint(
 }
 
 /// <summary>
-///     基于 <see cref="ScopedStorage" />、<see cref="VersionedDocumentStore{T}" /> 与
-///     <see cref="GuardedSaveWorkflow" /> 的版本化检查点持久化服务（零原始 <c>System.IO.File</c> 写入）。
+///     基于 <see cref="ScopedStorage" />、<see cref="VersionedDocumentStore{T}" />、
+///     <see cref="GuardedSaveWorkflow" /> 与 <see cref="DirtyFlushDebouncePolicy" /> 的版本化检查点持久化服务
+///     （零原始 <c>System.IO.File</c> 写入）。
 /// </summary>
 internal sealed class GameSaveService : IDisposable
 {
     internal const string CheckpointSlotId = "checkpoint";
     private const string CheckpointDocumentKey = "checkpoint.json";
+    private static readonly Task<DocumentSaveResult?> NoopAutosaveTask = Task.FromResult<DocumentSaveResult?>(null);
 
     private readonly GuardedSaveWorkflow _workflow;
+    private readonly DirtyFlushDebouncePolicy _autosaveDebounce = new(new DirtyFlushDebounceOptions(
+        IdleSeconds: 1.5,
+        MinIntervalSeconds: 4.0,
+        MaxDirtyAgeSeconds: 15.0));
     private bool _loaded;
 
     internal GameSaveService(IStorage documents)
@@ -48,6 +55,41 @@ internal sealed class GameSaveService : IDisposable
             ParseCheckpointUtf8);
         var slot = new GuardedDocumentSlot<GameRunCheckpoint>(store);
         _workflow = new GuardedSaveWorkflow().RegisterSlot(CheckpointSlotId, slot);
+    }
+
+    /// <summary>获取当前是否存在尚未预约刷盘的脏检查点状态。</summary>
+    internal bool HasPendingAutosave => _autosaveDebounce.IsDirty;
+
+    /// <summary>标记检查点状态为脏，供防抖策略在静默窗口或高优先级事件时合并刷盘。</summary>
+    internal void MarkCheckpointDirty(bool highPriority = false) => _autosaveDebounce.MarkDirty(highPriority);
+
+    /// <summary>按确定性帧步长推进防抖计时器；满足刷盘条件时预约当前脏修订号并执行静默保存。</summary>
+    internal Task<DocumentSaveResult?> TickAutosaveAsync(
+        double deltaSeconds,
+        Func<GameRunCheckpoint> snapshotProvider,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshotProvider);
+        if (!_autosaveDebounce.ShouldFlush(deltaSeconds))
+        {
+            return NoopAutosaveTask;
+        }
+
+        return FlushReservedAutosaveAsync(snapshotProvider, cancellationToken);
+    }
+
+    /// <summary>立即尝试预约并刷出待保存的脏检查点（用于暂停、切场景或退出前的高优先级兜底保存）。</summary>
+    internal Task<DocumentSaveResult?> FlushPendingAutosaveAsync(
+        Func<GameRunCheckpoint> snapshotProvider,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshotProvider);
+        if (!_autosaveDebounce.IsDirty)
+        {
+            return NoopAutosaveTask;
+        }
+
+        return FlushReservedAutosaveAsync(snapshotProvider, cancellationToken);
     }
 
     /// <summary>加载检查点槽位并刷新其指纹状态；文件不存在时返回 <see langword="null" />。</summary>
@@ -66,6 +108,69 @@ internal sealed class GameSaveService : IDisposable
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(checkpoint);
+        var reserved = _autosaveDebounce.TryReserveFlush(out var revision);
+        try
+        {
+            var result = await SaveCheckpointCoreAsync(checkpoint, cancellationToken).ConfigureAwait(true);
+            if (reserved)
+            {
+                if (result.Succeeded)
+                {
+                    _autosaveDebounce.NotifyFlushSucceeded(revision);
+                }
+                else
+                {
+                    _autosaveDebounce.NotifyFlushFailed(revision);
+                }
+            }
+
+            return result;
+        }
+        catch
+        {
+            if (reserved)
+            {
+                _autosaveDebounce.NotifyFlushFailed(revision);
+            }
+
+            throw;
+        }
+    }
+
+    private async Task<DocumentSaveResult?> FlushReservedAutosaveAsync(
+        Func<GameRunCheckpoint> snapshotProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!_autosaveDebounce.TryReserveFlush(out var revision))
+        {
+            return null;
+        }
+
+        try
+        {
+            var result = await SaveCheckpointCoreAsync(snapshotProvider(), cancellationToken).ConfigureAwait(true);
+            if (result.Succeeded)
+            {
+                _autosaveDebounce.NotifyFlushSucceeded(revision);
+            }
+            else
+            {
+                _autosaveDebounce.NotifyFlushFailed(revision);
+            }
+
+            return result;
+        }
+        catch
+        {
+            _autosaveDebounce.NotifyFlushFailed(revision);
+            throw;
+        }
+    }
+
+    private async Task<DocumentSaveResult> SaveCheckpointCoreAsync(
+        GameRunCheckpoint checkpoint,
+        CancellationToken cancellationToken)
+    {
         if (!_loaded)
         {
             _ = await _workflow
