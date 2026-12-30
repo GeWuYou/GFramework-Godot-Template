@@ -75,15 +75,25 @@ dotnet_diagnostic.GF_Life_001.severity = error
 dotnet_diagnostic.GF_Life_002.severity = error
 # GF_Life_003: ConfigureAwait(false) inside Godot.Node / IAsyncArchitectureHost
 dotnet_diagnostic.GF_Life_003.severity = error
-# GF_Config_001: Invalid gframework_size.* / gframework_arch.* / gframework_godot.* / gframework_reflection.* .editorconfig options
+# GF_Config_001: Invalid gframework_* .editorconfig options
 dotnet_diagnostic.GF_Config_001.severity = error
+# GF_Det_001: Forbid non-deterministic APIs (DateTime.Now, System.Random, Guid.NewGuid, Stopwatch, GD.Rand*, Godot.Time)
+# Optional 5.3.0 scoping: gframework_determinism_include_namespaces, gframework_determinism_exclude_namespaces, gframework_determinism_exclude_paths
+dotnet_diagnostic.GF_Det_001.severity = error
 # GF_Godot_001: Forbid bare Control.SetAnchorsPreset (use SetAnchorsAndOffsetsPreset)
 dotnet_diagnostic.GF_Godot_001.severity = error
 # GF_Godot_002: Forbid hardcoded input action string literals (use generated InputActions)
 dotnet_diagnostic.GF_Godot_002.severity = error
+# GF_Godot_003: Forbid inline Control.AddTheme*Override calls outside centralized theme facades
+# Optional 5.3.0 allowlists: gframework_theme_facade_types = UiTheme, UiStyle | gframework_theme_facade_paths = game/presentation/theme/**
+dotnet_diagnostic.GF_Godot_003.severity = error
+# GF_Godot_004: Forbid allocations and GD.Load inside _Process/_PhysicsProcess/_Input/_UnhandledInput/_Draw
+# Optional 5.3.0 toggle: gframework_hotpath_check_input_methods = true
+dotnet_diagnostic.GF_Godot_004.severity = error
 # GF_Godot_005: Forbid hardcoded localization key string literals (use generated LocalizationKeys / TypedLocalizationAccessor)
 dotnet_diagnostic.GF_Godot_005.severity = error
 # GF_Godot_006: Forbid direct System.IO.File writes in game runtime code (use IStorage / GodotFileStorage / VersionedDocumentStore)
+# Optional 5.3.0 allowlist: gframework_raw_file_write_allowed_paths = game/acceptance/**, tools/
 dotnet_diagnostic.GF_Godot_006.severity = error
 # GF_Reflect_001: Forbid runtime reflection, dynamic dispatch, expression compile, and reflection JSON in production code
 dotnet_diagnostic.GF_Reflect_001.severity = error

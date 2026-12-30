@@ -40,7 +40,7 @@ msgid "l10n.common.gameplay_heading"
 msgstr "Gameplay Demo"
 
 msgid "l10n.common.gameplay_info_body"
-msgstr "Powered by GFramework 5.2.0 GodotToastStack, GodotAnchoredPopover, and GuardedSaveWorkflow."
+msgstr "Powered by GFramework 5.3.0 GodotToastStack, GodotAnchoredPopover, and GuardedSaveWorkflow."
 
 msgid "l10n.common.gameplay_stats"
 msgstr "Turn: {0}  |  Score: {1}  |  Lives: {2}"

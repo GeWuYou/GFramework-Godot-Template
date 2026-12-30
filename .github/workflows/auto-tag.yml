@@ -50,15 +50,15 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install gframework-game-tools 2.2.0
+      - name: Install gframework-game-tools 2.3.0
         shell: bash
         env:
-          GFT_WHEEL_URL: https://github.com/GeWuYou/GFramework/releases/download/v5.2.0/gframework_game_tools-2.2.0-py3-none-any.whl
-          GFT_WHEEL_SHA256: 93f653373831d9d3a7a611535bf6b10ea6bf21fced420178f26ea160e15c5041
+          GFT_WHEEL_URL: https://github.com/GeWuYou/GFramework/releases/download/v5.3.0/gframework_game_tools-2.3.0-py3-none-any.whl
+          GFT_WHEEL_SHA256: 1a4607337fab799a40cc71783bae5fb956a66ffdd3c21a5188afd309a4de59e1
         run: |
           set -euo pipefail
           venv_dir="$RUNNER_TEMP/gft-venv"
-          wheel_path="$RUNNER_TEMP/gframework_game_tools-2.2.0-py3-none-any.whl"
+          wheel_path="$RUNNER_TEMP/gframework_game_tools-2.3.0-py3-none-any.whl"
           python3 -m venv "$venv_dir"
           curl -fsSL "$GFT_WHEEL_URL" -o "$wheel_path"
           echo "${GFT_WHEEL_SHA256}  ${wheel_path}" | sha256sum -c -

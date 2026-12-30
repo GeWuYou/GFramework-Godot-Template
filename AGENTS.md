@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This document defines the architecture, quality gates, and verification workflows for `TemplateGame` (Godot 4.8 .NET + .NET 10.0.403 + GFramework 5.2.0).
+This document defines the architecture, quality gates, and verification workflows for `TemplateGame` (Godot 4.8 .NET + .NET 10.0.403 + GFramework 5.3.0).
 
 All contributors and AI agents must follow these rules when modifying this repository.
 
@@ -9,9 +9,9 @@ All contributors and AI agents must follow these rules when modifying this repos
 The solution root is `TemplateGame.sln` targeting `net10.0` with SDK `10.0.403` pinned in `global.json`:
 
 - `src/TemplateGame.Core/`: Pure C# domain/simulation/content library (`IsAotCompatible=true`). Must have **zero** dependencies on `Godot.*`, `GFramework.Godot.*`, or DI containers (`GF_Arch_001`). Uses `System.Text.Json` source generation (`TemplateGameJsonContext`) and embedded JSON rules (`Content/Rules/*.json`).
-- `game/`: Godot 4.8 .NET presentation and runtime host (`TemplateGame.csproj` referencing `GeWuYou.GFramework.Godot.All`, `project.godot`, `export_presets.cfg`, `app/`, `presentation/`, `save/`, `settings/`, `localization/`). Uses GFramework 5.2.0 runtime primitives (`GodotGameHost`, `AddGodotGameRuntime(..., options: new GodotRuntimeOptions { ... })`, `UiService` retained modal routing with explicit `ownsControl`, `IPauseStackManager` + `GodotPauseHandler`, `GodotConfirmDialog`, `GodotToastStack`, `GodotAnchoredPopover`, `GodotLocalizationService` + generated `LocalizationKeys` & `AudioBuses`, `VersionedDocumentStore<T>` + `GuardedSaveWorkflow` + `DirtyFlushDebouncePolicy` over `ScopedStorage`/`GodotFileStorage`, `GodotDiagnosticsCoordinator.ExportBundleWithWatermarkAsync`, `GodotAudioServiceOptions.FromBusMap`, `SettingsModel<UnifiedSettingsDataRepository>`, `SettingsRowFactory` with `Label` handles, `GodotRebindRow`, `[GenerateSettingsData]`, zero-reflection `GameSettingsJsonContext`, `GeWuYou.GFramework.Godot.Acceptance` + `GodotUiReadabilityProbe`, and `GameVersionFormatter`).
+- `game/`: Godot 4.8 .NET presentation and runtime host (`TemplateGame.csproj` referencing `GeWuYou.GFramework.Godot.All`, `project.godot`, `export_presets.cfg`, `app/`, `presentation/`, `save/`, `settings/`, `localization/`). Uses GFramework 5.3.0 runtime primitives (`GodotGameHost`, `AddGodotGameRuntime(..., options: new GodotRuntimeOptions { ... })`, `UiService` retained modal routing with explicit `ownsControl`, `IPauseStackManager` + `GodotPauseHandler`, `GodotConfirmDialog`, `GodotToastStack`, `GodotAnchoredPopover`, `GodotLocalizationService` + generated `LocalizationKeys` & `AudioBuses`, `VersionedDocumentStore<T>` + `GuardedSaveWorkflow` + `DirtyFlushDebouncePolicy` over `ScopedStorage`/`GodotFileStorage`, `GodotDiagnosticsCoordinator.ExportBundleWithWatermarkAsync`, `GodotAudioServiceOptions.FromBusMap`, `SettingsModel<UnifiedSettingsDataRepository>`, `SettingsRowFactory` with `Label` handles, `GodotRebindRow`, `[GenerateSettingsData]`, zero-reflection `GameSettingsJsonContext`, `GeWuYou.GFramework.Godot.Acceptance` + `GodotUiReadabilityProbe`, and `GameVersionFormatter`).
 - `tests/TemplateGame.Core.Tests/`: NUnit test suite verifying pure domain logic, content loading, and reflection/architecture contracts without requiring the Godot binary.
-- `game_tools.toml`, `.agents/skills/gframework-*`, & `scripts/`: Declarative workflow configuration for installed `gframework-game-tools` (`2.2.0`, `gft` CLI, including `gft api search/show` and `gft ai sync --check`) plus thin compatibility wrappers (`scripts/dev.py`, `scripts/auto_tag.py`), project instantiation (`scripts/rename_project.py`), localization manifest (`scripts/localization/domains.json`), and Python unit tests (`scripts/tests/`).
+- `game_tools.toml`, `.agents/skills/gframework-*`, & `scripts/`: Declarative workflow configuration for installed `gframework-game-tools` (`2.3.0`, `gft` CLI, including `gft api search/show` and `gft ai sync --check`) plus thin compatibility wrappers (`scripts/dev.py`, `scripts/auto_tag.py`), project instantiation (`scripts/rename_project.py`), localization manifest (`scripts/localization/domains.json`), and Python unit tests (`scripts/tests/`).
 
 ## Compile-Time & Static Quality Gates
 
@@ -44,7 +44,7 @@ Never weaken, suppress, or downgrade enforced rules in `.editorconfig` or `Direc
 
 ## Verification & Non-Intrusive Execution
 
-Use `gft` (backed by `game_tools.toml` and `gframework-game-tools 2.2.0`) or its thin wrapper `python3 scripts/dev.py` as the single development entrypoint:
+Use `gft` (backed by `game_tools.toml` and `gframework-game-tools 2.3.0`) or its thin wrapper `python3 scripts/dev.py` as the single development entrypoint:
 
 - **Fast check** (default):
   `gft check` (or `python3 scripts/dev.py check`)
@@ -82,7 +82,7 @@ Then regenerate NuGet lockfiles (`python3 scripts/dev.py restore --configuration
 - Keep PRs focused, include verification commands/outputs, and never commit generated build outputs or local secrets.
 
 <!-- gframework:ai-index:start -->
-## GFramework AI Index (v5.2.0)
+## GFramework AI Index (v5.3.0)
 - Installed packages (14): `GeWuYou.GFramework.Analyzers`, `GeWuYou.GFramework.Core`, `GeWuYou.GFramework.Core.Abstractions`, `GeWuYou.GFramework.Game`, `GeWuYou.GFramework.Game.Abstractions`, `GeWuYou.GFramework.Game.SourceGenerators` (+8 more)
 - Mandatory discovery rule: Before implementing infrastructure or guessing framework APIs, run `gft api search <query>` and `gft api show <TypeOrMember> [--signatures]`.
 
@@ -91,25 +91,27 @@ Then regenerate NuGet lockfiles (`python3 scripts/dev.py restore --configuration
 | Roslyn analyzers, presets (GodotGameStrict/… | `analyzers-and-sourcegen` (GFramework.Analyzers) | Manual GetNode string lookups, raw Input action… |
 | Composition root, DI wiring, and ordered In… | `Architecture` (GFramework.Core) | Global service locators or static singletons; I… |
 | Typed event bus, reactive properties, HFSM… | `EventBus` (GFramework.Core) | Ad-hoc static event brokers without IDisposable… |
-| Engine-free gameplay tags, modifier stat co… | `GameplayTag` (GFramework.Gameplay.Common) | String-splitting tag hierarchies or ad-hoc stat… |
+| Engine-free gameplay tags, gamepad stick ma… | `GameplayTag` (GFramework.Gameplay.Common) | String-splitting tag hierarchies or ad-hoc dead… |
 | Godot 4.8 architecture host, main-thread di… | `GodotGameHost` (GFramework.Godot) | Raw System.IO.File writes under user:// instead… |
-| Isolated headless acceptance harness, scrip… | `GodotAcceptance` (GFramework.Godot.Acceptance) | Ad-hoc CLI flag parsers that mutate live user:/… |
-| Toast notifications, anchored popovers, tac… | `GodotToastStack` (GFramework.Godot) | Custom floating toast stacks or viewport-clampe… |
-| Single-layer UTF-8 settings persistence wit… | `UnifiedSettingsDataRepository` (GFramework.Game) | Custom ConfigFile or raw JSON settings writers… |
-| Atomic versioned saves, migration chains, s… | `VersionedDocumentStore<T>` (GFramework.Game) | Direct System.IO.File.WriteAllText/WriteAllByte… |
-| Engine-free dirty-state debounce and max-de… | `DirtyFlushDebouncePolicy` (GFramework.Gameplay.Commo… | Ad-hoc autosave float timers, max-wait counters… |
-| Schema-validated YAML data tables and layer… | `YamlConfigLoader` (GFramework.Game.Yaml) [opt] | Untyped Dictionary<string, object> YAML/JSON ba… |
-| Spatial hash grids, line of sight, visibili… | `HierarchicalGridPathfinder` (GFramework.Gameplay.Gri… | Per-query allocating A* dictionaries or O(n^2)… |
-| Zero-allocation stat modifier evaluation an… | `StatContainer` (GFramework.Gameplay.Stats) [opt] | Mutable stacked buff multipliers recalculated w… |
-| Action-feel input buffering and coyote-time… | `InputBuffer` (GFramework.Gameplay.Timing) [opt] | Scattered float countdown timers for buffered j… |
-| Deterministic unit-test harness, manual clo… | `TestArchitectureHarness` (GFramework.Testing) [opt] | Task.Delay or DateTime.UtcNow polling inside ga… |
+| Gamepad input helpers, device-switch hyster… | `GodotGamepadInputHelper` (GFramework.Godot) | Ad-hoc JoypadMotion deadzone polling, flickerin… |
+| Isolated headless acceptance harness, diagn… | `GodotAcceptance` (GFramework.Godot.Acceptance) | Ad-hoc CLI flag parsers that mutate live user:/… |
+| Toasts, anchored popovers, button feedback,… | `GodotToastStack` (GFramework.Godot) | Custom floating toast stacks or viewport-clampe… |
+| Pooled VFX/Sprite2D budgets, procedural hol… | `CombatFeelCoordinator` (GFramework.Godot.Vfx) | Unbounded per-hit Instantiate() particle/Sprite… |
+| Godot ENet multiplayer peer transport and U… | `GodotEnetPeerTransport<TEnvelope>` (GFramework.Godot… | Raw ENetMultiplayerPeer boilerplate or hand-rol… |
+| Engine-free settings data contracts and loc… | `LocalizationSettingsOptions` (GFramework.Game.Abstra… | Hardcoded locale fallback tables duplicated bet… |
+| Single-layer UTF-8 settings persistence, se… | `UnifiedSettingsDataRepository` (GFramework.Game) | Custom ConfigFile or raw JSON settings writers… |
+| Atomic versioned saves, corrupt/backup side… | `VersionedDocumentStore<T>` (GFramework.Game) | Direct System.IO.File.WriteAllText/WriteAllByte… |
+| ... | Run `gft api search <query>` (+6 more) | - |
 
 ### Optional / When NOT to Use
 - `GeWuYou.GFramework.Cqrs`: Skip for small prototypes or simple direct method calls where request/handler indirection…
-- `GeWuYou.GFramework.Godot.Vfx`: Skip for UI-only or turn-based tools that do not need action hitstop, camera shake, or po…
 - `GeWuYou.GFramework.Game.Modding`: Skip for pure NativeAOT builds or games that only need data-only YAML content packs.
 - `GeWuYou.GFramework.Ecs.Arch`: Skip when entity counts are small and plain C# models or Godot nodes are simpler to maint…
 - `GeWuYou.GFramework.Networking`: Skip for offline single-player games; add GeWuYou.GFramework.Godot.Networking or Networki…
+- `GeWuYou.GFramework.Networking.Steam`: Skip for non-Steam builds or offline games that do not integrate Steamworks lobbies, SDR…
+- `GeWuYou.GFramework.Godot.Testing`: Skip when pure C# rules can be tested directly with GeWuYou.GFramework.Testing without sc…
+- `GeWuYou.GFramework.Godot.Yaml`: Skip if your project does not load YAML data tables from Godot res:// or exported PCK res…
+- `GeWuYou.GFramework.Game.Harmony`: Skip for NativeAOT builds or games that only support data-only content packs without runt…
 
 ### Synced Skills
 - `gframework-gameplay-determinism`: `.agents/skills/gframework-gameplay-determinism/SKILL.md`
