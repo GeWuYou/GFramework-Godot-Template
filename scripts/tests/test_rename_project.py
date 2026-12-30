@@ -186,7 +186,7 @@ class RenameProjectTests(unittest.TestCase):
             self.assertIn("nova-quest-linux-nuget-v1-", text)
             self.assertIn("~/.cache/nova-quest/tools", text)
             self.assertIn("nova-quest-linux-godot-4.8", text)
-            self.assertIn("gframework_game_tools-2.2.0-py3-none-any.whl", text)
+            self.assertIn("gframework_game_tools-2.3.0-py3-none-any.whl", text)
             self.assertIn("python3 scripts/dev.py check", text)
             # Without --remove-rename-tools, rename tool stays intact.
             self.assertTrue((root / "scripts/rename_project.py").is_file())

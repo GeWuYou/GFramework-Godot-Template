@@ -58,6 +58,9 @@ release_only = false
 after_restore = true
 timeout = 60
 
+[check]
+parallel = true
+
 [export]
 default_output_dir = "artifacts/exports"
 presets = { win-x64 = "Windows Desktop", linux-x64 = "Linux" }
