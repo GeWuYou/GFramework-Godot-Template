@@ -51,6 +51,29 @@ min_font_size = 12
 enabled = true
 resource_dirs = ["game"]
 
+[gates.docs]
+enabled = true
+agents_file = "AGENTS.md"
+docs_dir = "docs"
+archive_dir = "docs/archive"
+skills_dir = ".agents/skills"
+entrypoint_docs = ["AGENTS.md", "README.md", "docs/README.md"]
+repo_path_prefixes = ["src/", "game/", "scripts/", "docs/"]
+max_total_bytes = 10240
+max_handwritten_bytes = 8192
+max_line_chars = 350
+max_paragraph_chars = 1600
+check_ci_wheel_parity = true
+check_editorconfig_parity = true
+check_orphan_docs = true
+check_ai_index_offline = true
+
+[[gates.docs.ssot]]
+name = "dotnet-sdk-version"
+source = "global.json"
+json_path = "sdk.version"
+targets = ["AGENTS.md", "README.md", "docs/development.md"]
+
 [[gates.extra]]
 name = "ai-sync"
 command = ["gft", "ai", "sync", "--check"]

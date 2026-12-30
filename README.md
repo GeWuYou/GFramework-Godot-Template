@@ -49,7 +49,7 @@ TemplateGame.sln
 
 ### 1. Instantiate Your Project
 
-Use `scripts/rename_project.py` to replace `TemplateGame` identifiers, project files, smoke markers, and cache namespaces in one step:
+Use the template rename script to replace `TemplateGame` identifiers, project files, smoke markers, and cache namespaces in one step:
 
 ```bash
 # Preview planned changes first
@@ -84,9 +84,10 @@ All workflows run through `gft` (configured by `game_tools.toml`) or its thin co
 | `gft bootstrap-templates --platform desktop` | Download and verify Godot `4.8` .NET export templates |
 | `gft check` | **Full local check**: static gates, doctor, Release restore/build/test, Godot import & headless smoke |
 | `gft check --release` | **Release-grade check**: adds locked `ExportRelease` (`win-x64`, `linux-x64`) lockfile checks |
-| `gft check --gates-only` | Run only static quality gates (`check-file-size`, localization, UI theme/chrome, l10n hygiene) |
+| `gft check --gates-only` | Run only static quality gates (`check-file-size`, `check-docs`, localization, UI theme/chrome, l10n hygiene) |
+| `gft check-docs` | Validate Markdown links/paths, `AGENTS.md` byte & line budgets, SSOT/CI parity, and doc topology (`DOC001`–`DOC006`) |
 | `gft api search <query>` / `gft api show <Type>` | Inspect exact installed GFramework NuGet capabilities & XML docs offline |
-| `gft ai sync` / `gft ai sync --check` | Synchronize bounded `AGENTS.md` AI index & `.agents/skills/gframework-*` skills |
+| `gft ai sync` / `gft ai sync --check --offline` | Synchronize or offline-verify bounded `AGENTS.md` AI index & `.agents/skills/gframework-*` skills |
 | `gft check-file-size --report` | Verify Python and `.gdshader` file-size ceilings |
 | `gft check-localization` | Validate `.po` catalogs, key parity, placeholders, unused keys, and C# references |
 | `gft check-ui-theme` | Validate `.tscn` inline overrides, declared theme variations, and minimum 12px font size |
@@ -100,8 +101,11 @@ All workflows run through `gft` (configured by `game_tools.toml`) or its thin co
 
 ## Documentation
 
-- GFramework documentation: https://gewuyou.github.io/GFramework
+- Documentation index: [docs/README.md](docs/README.md)
+- Game design template: [docs/design.md](docs/design.md)
+- Development & verification guide: [docs/development.md](docs/development.md)
 - Contributor and agent rules: [AGENTS.md](AGENTS.md)
+- GFramework documentation: https://gewuyou.github.io/GFramework
 
 ## License
 

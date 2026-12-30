@@ -22,9 +22,15 @@ def _create_fixture(root: Path) -> None:
             '"src\\TemplateGame.Core\\TemplateGame.Core.csproj", "{22222222-2222-2222-2222-222222222222}"\n'
         ),
         "src/TemplateGame.Core/TemplateGame.Core.csproj": "<Project><PropertyGroup><RootNamespace>TemplateGame.Core</RootNamespace></PropertyGroup></Project>\n",
+        "src/TemplateGame.Core/AGENTS.md": "# AGENTS.md — `src/TemplateGame.Core/`\nUse `TemplateGameJsonContext`.\n",
         "src/TemplateGame.Core/GameState.cs": "namespace TemplateGame.Core;\npublic sealed class GameState { public const string Tag = \"template_game\"; }\n",
         "src/TemplateGame.Core/packages.Release.lock.json": "{}\n",
         "game/TemplateGame.csproj": "<Project><ItemGroup><ProjectReference Include=\"..\\src\\TemplateGame.Core\\TemplateGame.Core.csproj\" /></ItemGroup></Project>\n",
+        "game/AGENTS.md": "# AGENTS.md — `game/`\nHost project: `game/TemplateGame.csproj`.\n",
+        "AGENTS.md": "# AGENTS.md\nRules for `TemplateGame` (`src/TemplateGame.Core/AGENTS.md`, `docs/README.md`).\n",
+        "docs/README.md": "# TemplateGame Documentation Index\nSee [../src/TemplateGame.Core/AGENTS.md](../src/TemplateGame.Core/AGENTS.md).\n",
+        "docs/design.md": "# TemplateGame Design Document\nCore rules live in `src/TemplateGame.Core/Content/TemplateGameJsonContext.cs`.\n",
+        "docs/development.md": "# Development Guide\nSmoke marker: `TEMPLATE_GAME_EXPORT_OPENING_PASS` for `TemplateGame`.\n",
         "game/packages.lock.json": "{}\n",
         "game/packages.ExportRelease.win-x64.lock.json": "{}\n",
         "game/project.godot": '[application]\nconfig/name="TemplateGame"\n',
@@ -107,8 +113,13 @@ class RenameProjectTests(unittest.TestCase):
 
             self.assertTrue((root / "StarForge.sln").is_file())
             self.assertTrue((root / "src/StarForge.Core/StarForge.Core.csproj").is_file())
+            self.assertTrue((root / "src/StarForge.Core/AGENTS.md").is_file())
             self.assertTrue((root / "game/StarForge.csproj").is_file())
+            self.assertTrue((root / "game/AGENTS.md").is_file())
             self.assertTrue((root / "tests/StarForge.Core.Tests/StarForge.Core.Tests.csproj").is_file())
+            self.assertTrue((root / "docs/README.md").is_file())
+            self.assertTrue((root / "docs/design.md").is_file())
+            self.assertTrue((root / "docs/development.md").is_file())
 
             self.assertFalse((root / "TemplateGame.sln").exists())
             self.assertFalse((root / "src/TemplateGame.Core").exists())
@@ -146,6 +157,20 @@ class RenameProjectTests(unittest.TestCase):
             self.assertIn('core_csproj = "src/StarForge.Core/StarForge.Core.csproj"', game_tools_toml)
             self.assertIn('smoke_marker = "STARFORGE_SMOKE_PASS"', game_tools_toml)
             self.assertIn('export_smoke_marker = "STARFORGE_EXPORT_OPENING_PASS"', game_tools_toml)
+
+            agents_md = (root / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("src/StarForge.Core/AGENTS.md", agents_md)
+            core_agents_md = (root / "src/StarForge.Core/AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("StarForgeJsonContext", core_agents_md)
+            game_agents_md = (root / "game/AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("game/StarForge.csproj", game_agents_md)
+            docs_readme = (root / "docs/README.md").read_text(encoding="utf-8")
+            self.assertIn("# StarForge Documentation Index", docs_readme)
+            self.assertIn("../src/StarForge.Core/AGENTS.md", docs_readme)
+            docs_design = (root / "docs/design.md").read_text(encoding="utf-8")
+            self.assertIn("src/StarForge.Core/Content/StarForgeJsonContext.cs", docs_design)
+            docs_dev = (root / "docs/development.md").read_text(encoding="utf-8")
+            self.assertIn("STARFORGE_EXPORT_OPENING_PASS", docs_dev)
 
             # Binary file must remain untouched.
             self.assertEqual((root / "game/icon.png").read_bytes(), b"\x89PNG\r\n\x1a\n\x00\x00\x00TemplateGame")
