@@ -1,6 +1,6 @@
 ﻿<Project>
   <PropertyGroup>
-    <GFrameworkVersion>5.3.0</GFrameworkVersion>
+    <GFrameworkVersion>5.3.1</GFrameworkVersion>
     <GFrameworkAnalyzerPreset>GodotGameStrict</GFrameworkAnalyzerPreset>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
