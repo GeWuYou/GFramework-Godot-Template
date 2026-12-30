@@ -5,9 +5,9 @@ Layer rules for the Godot 4.8 .NET presentation and runtime host (`game/Template
 ## Composition Root & Runtime Primitives
 
 - Keep DI wiring and architecture registration confined to composition roots (`game/app/GameArchitecture.cs`, `game/app/GameRoot.cs`, `game/acceptance/`); never access DI containers elsewhere (`GF_Arch_002`).
-- Reuse installed GFramework 5.3.1 primitives instead of hand-rolling infrastructure (inspect signatures offline with `gft api search` / `gft api show`):
-  - Host & UI routing: `GodotGameHost`, `AddGodotGameRuntime`, `UiService` (explicit `ownsControl`), `IPauseStackManager` + `GodotPauseHandler`, `GodotConfirmDialog`, `GodotToastStack`, `GodotAnchoredPopover`.
-  - Persistence & settings: `VersionedDocumentStore<T>`, `GuardedSaveWorkflow`, `DirtyFlushDebouncePolicy`, `ScopedStorage`/`GodotFileStorage`, `SettingsModel<UnifiedSettingsDataRepository>`, `SettingsRowFactory`, `GodotRebindRow`, `[GenerateSettingsData]`, and `game/settings/GameSettingsJsonContext.cs`.
+- Reuse installed GFramework 5.4.0 primitives instead of hand-rolling infrastructure (inspect signatures offline with `gft api search` / `gft api show`):
+  - Host & UI routing: `GodotGameHost`, `AddGodotGameRuntime` (`GodotRuntimeOptions.PauseDuringTransition`), `UiService` (explicit `ownsControl`), `IPauseStackManager` + `GodotPauseHandler`, `GodotConfirmDialog`, `GodotToastStack`, `GodotAnchoredPopover`.
+  - Persistence & settings: `VersionedDocumentStore<T>`, `GuardedDocumentSlot<T>` & `GuardedSaveWorkflow` (`AutoSaveDebounceOptions`), `ScopedStorage`/`GodotFileStorage`, `GodotSettings.CreateModelWithOptions` (`GodotSettingsOptions`), `SettingsModel<UnifiedSettingsDataRepository>`, `SettingsRowFactory`, `GodotRebindRow`, `[GenerateSettingsData]`, and `game/settings/GameSettingsJsonContext.cs`.
   - Audio & diagnostics: `GodotAudioServiceOptions.FromBusMap`, `GodotDiagnosticsCoordinator.ExportBundleWithWatermarkAsync`, `GeWuYou.GFramework.Godot.Acceptance`, `GodotUiReadabilityProbe`, `GameVersionFormatter`.
 
 ## Godot, Lifecycle & UI Gates

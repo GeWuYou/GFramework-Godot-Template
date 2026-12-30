@@ -1,9 +1,9 @@
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using GFramework.Core.Abstractions.Storage;
 using GFramework.Game.Abstractions.Data;
 using GFramework.Game.Data;
 using GFramework.Game.Storage;
-using GFramework.Gameplay.Common.Persistence;
 using TemplateGame.Settings;
 
 namespace TemplateGame.Save;
@@ -27,20 +27,17 @@ internal sealed record GameRunCheckpoint(
 
 /// <summary>
 ///     基于 <see cref="ScopedStorage" />、<see cref="VersionedDocumentStore{T}" />、
-///     <see cref="GuardedSaveWorkflow" /> 与 <see cref="DirtyFlushDebouncePolicy" /> 的版本化检查点持久化服务
+///     <see cref="GuardedDocumentSlot{T}" /> 与 <see cref="GuardedSaveWorkflow" /> 内置防抖合并写入的版本化检查点持久化服务
 ///     （零原始 <c>System.IO.File</c> 写入）。
 /// </summary>
-internal sealed class GameSaveService : IDisposable
+internal sealed class GameSaveService : IDisposable, IAsyncDisposable
 {
     internal const string CheckpointSlotId = "checkpoint";
     private const string CheckpointDocumentKey = "checkpoint.json";
     private static readonly Task<DocumentSaveResult?> NoopAutosaveTask = Task.FromResult<DocumentSaveResult?>(null);
 
+    private readonly GuardedDocumentSlot<GameRunCheckpoint> _checkpointSlot;
     private readonly GuardedSaveWorkflow _workflow;
-    private readonly DirtyFlushDebouncePolicy _autosaveDebounce = new(new DirtyFlushDebounceOptions(
-        IdleSeconds: 1.5,
-        MinIntervalSeconds: 4.0,
-        MaxDirtyAgeSeconds: 15.0));
     private bool _loaded;
 
     internal GameSaveService(IStorage documents)
@@ -53,29 +50,37 @@ internal sealed class GameSaveService : IDisposable
             CheckpointDocumentKey,
             SerializeCheckpointUtf8,
             ParseCheckpointUtf8);
-        var slot = new GuardedDocumentSlot<GameRunCheckpoint>(store);
-        _workflow = new GuardedSaveWorkflow().RegisterSlot(CheckpointSlotId, slot);
+        _checkpointSlot = new GuardedDocumentSlot<GameRunCheckpoint>(store);
+        _workflow = new GuardedSaveWorkflow()
+            .RegisterSlot(CheckpointSlotId, _checkpointSlot)
+            .ConfigureSlotDebounce(
+                CheckpointSlotId,
+                new AutoSaveDebounceOptions(
+                    IdleSeconds: 1.5,
+                    MinIntervalSeconds: 4.0,
+                    MaxDirtyAgeSeconds: 15.0));
     }
 
     /// <summary>获取当前是否存在尚未预约刷盘的脏检查点状态。</summary>
-    internal bool HasPendingAutosave => _autosaveDebounce.IsDirty;
+    internal bool HasPendingAutosave => _workflow.IsSlotDirty(CheckpointSlotId);
 
     /// <summary>标记检查点状态为脏，供防抖策略在静默窗口或高优先级事件时合并刷盘。</summary>
-    internal void MarkCheckpointDirty(bool highPriority = false) => _autosaveDebounce.MarkDirty(highPriority);
+    internal void MarkCheckpointDirty(bool highPriority = false) =>
+        _ = _workflow.MarkSlotDirty(CheckpointSlotId, highPriority);
 
-    /// <summary>按确定性帧步长推进防抖计时器；满足刷盘条件时预约当前脏修订号并执行静默保存。</summary>
+    /// <summary>按确定性帧步长推进防抖计时器；满足刷盘条件时通过槽位合并通道执行静默保存。</summary>
     internal Task<DocumentSaveResult?> TickAutosaveAsync(
         double deltaSeconds,
         Func<GameRunCheckpoint> snapshotProvider,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshotProvider);
-        if (!_autosaveDebounce.ShouldFlush(deltaSeconds))
+        if (!_workflow.ShouldFlushSlot(CheckpointSlotId, deltaSeconds))
         {
             return NoopAutosaveTask;
         }
 
-        return FlushReservedAutosaveAsync(snapshotProvider, cancellationToken);
+        return FlushCoalescedAutosaveAsync(snapshotProvider, highPriority: false, cancellationToken);
     }
 
     /// <summary>立即尝试预约并刷出待保存的脏检查点（用于暂停、切场景或退出前的高优先级兜底保存）。</summary>
@@ -84,12 +89,12 @@ internal sealed class GameSaveService : IDisposable
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshotProvider);
-        if (!_autosaveDebounce.IsDirty)
+        if (!_workflow.IsSlotDirty(CheckpointSlotId))
         {
             return NoopAutosaveTask;
         }
 
-        return FlushReservedAutosaveAsync(snapshotProvider, cancellationToken);
+        return FlushCoalescedAutosaveAsync(snapshotProvider, highPriority: true, cancellationToken);
     }
 
     /// <summary>加载检查点槽位并刷新其指纹状态；文件不存在时返回 <see langword="null" />。</summary>
@@ -108,84 +113,68 @@ internal sealed class GameSaveService : IDisposable
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(checkpoint);
-        var reserved = _autosaveDebounce.TryReserveFlush(out var revision);
-        try
+        await EnsureLoadedAsync(cancellationToken).ConfigureAwait(true);
+        var result = await _workflow
+            .SaveSlotAsync(CheckpointSlotId, checkpoint, cancellationToken: cancellationToken)
+            .ConfigureAwait(true);
+        if (result.Succeeded)
         {
-            var result = await SaveCheckpointCoreAsync(checkpoint, cancellationToken).ConfigureAwait(true);
-            if (reserved)
-            {
-                if (result.Succeeded)
-                {
-                    _autosaveDebounce.NotifyFlushSucceeded(revision);
-                }
-                else
-                {
-                    _autosaveDebounce.NotifyFlushFailed(revision);
-                }
-            }
-
-            return result;
+            _checkpointSlot.ResetDebounceState();
         }
-        catch
-        {
-            if (reserved)
-            {
-                _autosaveDebounce.NotifyFlushFailed(revision);
-            }
 
-            throw;
-        }
+        return result;
     }
 
-    private async Task<DocumentSaveResult?> FlushReservedAutosaveAsync(
+    private async Task<DocumentSaveResult?> FlushCoalescedAutosaveAsync(
         Func<GameRunCheckpoint> snapshotProvider,
+        bool highPriority,
         CancellationToken cancellationToken)
     {
-        if (!_autosaveDebounce.TryReserveFlush(out var revision))
+        await EnsureLoadedAsync(cancellationToken).ConfigureAwait(true);
+        if (highPriority)
+        {
+            _ = _workflow.MarkSlotDirty(CheckpointSlotId, highPriority: true);
+        }
+
+        DocumentSaveResult? result = null;
+        Exception? failure = null;
+        if (!_workflow.TryStepCoalescedSave(
+                CheckpointSlotId,
+                deltaSeconds: 0.0,
+                snapshotProvider,
+                onCompleted: r => result = r,
+                onError: ex => failure = ex))
         {
             return null;
         }
 
-        try
+        await _workflow.FlushSlotCoalescedWritesAsync(CheckpointSlotId, cancellationToken).ConfigureAwait(true);
+        if (failure is not null)
         {
-            var result = await SaveCheckpointCoreAsync(snapshotProvider(), cancellationToken).ConfigureAwait(true);
-            if (result.Succeeded)
-            {
-                _autosaveDebounce.NotifyFlushSucceeded(revision);
-            }
-            else
-            {
-                _autosaveDebounce.NotifyFlushFailed(revision);
-            }
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
 
-            return result;
-        }
-        catch
-        {
-            _autosaveDebounce.NotifyFlushFailed(revision);
-            throw;
-        }
+        return result;
     }
 
-    private async Task<DocumentSaveResult> SaveCheckpointCoreAsync(
-        GameRunCheckpoint checkpoint,
-        CancellationToken cancellationToken)
+    private async Task EnsureLoadedAsync(CancellationToken cancellationToken)
     {
-        if (!_loaded)
+        if (_loaded)
         {
-            _ = await _workflow
-                .LoadSlotAsync<GameRunCheckpoint>(CheckpointSlotId, cancellationToken)
-                .ConfigureAwait(true);
-            _loaded = true;
+            return;
         }
 
-        return await _workflow
-            .SaveSlotAsync(CheckpointSlotId, checkpoint, cancellationToken: cancellationToken)
+        _ = await _workflow
+            .LoadSlotAsync<GameRunCheckpoint>(CheckpointSlotId, cancellationToken)
             .ConfigureAwait(true);
+        _loaded = true;
     }
 
     /// <inheritdoc />
     public void Dispose() => _workflow.Dispose();
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _workflow.DisposeAsync();
 
     private static ReadOnlyMemory<byte> SerializeCheckpointUtf8(GameRunCheckpoint value) =>
         JsonSerializer.SerializeToUtf8Bytes(value, GameSettingsJsonContext.Default.GameRunCheckpoint);

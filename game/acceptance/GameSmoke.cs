@@ -322,7 +322,7 @@ internal static class GameSmoke
         var earlyTick = await saveService.TickAutosaveAsync(1.0, screen.CreateCheckpointSnapshot).ConfigureAwait(true);
         if (earlyTick is not null || !saveService.HasPendingAutosave)
         {
-            throw new InvalidOperationException("DirtyFlushDebouncePolicy flushed before idle/min-interval thresholds elapsed.");
+            throw new InvalidOperationException("GuardedSaveWorkflow debounce flushed before idle/min-interval thresholds elapsed.");
         }
 
         var debouncedResult = await saveService.TickAutosaveAsync(3.1, screen.CreateCheckpointSnapshot).ConfigureAwait(true);
@@ -341,7 +341,7 @@ internal static class GameSmoke
         var throttledTick = await saveService.TickAutosaveAsync(2.0, screen.CreateCheckpointSnapshot).ConfigureAwait(true);
         if (throttledTick is not null || !saveService.HasPendingAutosave)
         {
-            throw new InvalidOperationException("DirtyFlushDebouncePolicy did not enforce MinIntervalSeconds between regular flushes.");
+            throw new InvalidOperationException("GuardedSaveWorkflow debounce did not enforce MinIntervalSeconds between regular flushes.");
         }
 
         var flushedResult = await screen.FlushPendingAutosaveAsync().ConfigureAwait(true);

@@ -43,8 +43,6 @@ internal sealed partial class GameSettingsService
     private InputRebindOptions _rebindOptions = new();
     private IReadOnlyList<RebindableActionSpec> _rebindableActions = DefaultRebindableActions;
     private bool _loaded;
-    private bool _skipWrites;
-    private bool _hasSessionOnlyChanges;
     private bool _lastSaveFailed;
 
     internal AudioSettings Audio => RequireModel().GetData<AudioSettings>();
@@ -54,8 +52,8 @@ internal sealed partial class GameSettingsService
     internal GameplayPreferenceSettings Gameplay => RequireModel().GetData<GameplayPreferenceSettings>();
     internal IReadOnlyList<RebindableActionSpec> RebindableActions => _rebindableActions;
     internal int GeometryApplyCount => _graphicsApplicator?.GeometryApplyCount ?? 0;
-    internal bool IsReadFallbackActive => _skipWrites;
-    internal bool HasUnsavedSessionChanges => _hasSessionOnlyChanges || _lastSaveFailed;
+    internal bool IsReadFallbackActive => _model?.IsWriteProtected == true;
+    internal bool HasUnsavedSessionChanges => _model?.HasSessionOnlyChanges == true || _lastSaveFailed;
 
     internal event Action? SettingsChanged;
     internal Action<string> ReportWarning { private get; init; } = static msg => GD.PushWarning(msg);
@@ -237,7 +235,7 @@ internal sealed partial class GameSettingsService
         try
         {
             await _model.FlushAsync().ConfigureAwait(true);
-            if (!_hasSessionOnlyChanges && !_lastSaveFailed)
+            if (!HasUnsavedSessionChanges)
             {
                 return true;
             }
@@ -261,6 +259,15 @@ internal sealed partial class GameSettingsService
         if (discardPendingOnFailure)
         {
             _model.DiscardPending();
+        }
+        else
+        {
+            var flushResult = await _model.FlushOnShutdownAsync(maxAttempts: 2).ConfigureAwait(true);
+            if (!flushResult.Succeeded && flushResult.LastError is not null)
+            {
+                _lastSaveFailed = true;
+                ReportWarning($"Failed to flush settings on close: {flushResult.LastError.Message}");
+            }
         }
 
         await _model.DisposeAsync().ConfigureAwait(true);
@@ -293,21 +300,30 @@ internal sealed partial class GameSettingsService
             ResolveContentScaleFactor = (_, _) => SettingsDraftSnapshot.ClampUiScale(Accessibility.UiScale)
         };
 
-        var model = GodotSettings.CreateModel(
+        var model = GodotSettings.CreateModelWithOptions(
             storage,
             serializer,
             SettingsPath,
             dispatcher,
-            locations: locationProvider,
-            audio: AudioBuses,
-            graphics: graphicsOptions);
+            new GodotSettingsOptions
+            {
+                Locations = locationProvider,
+                Audio = AudioBuses,
+                Graphics = graphicsOptions,
+                AccessibilityCallback = OnAccessibilityApplied,
+                LatchReadOnlyOnCorruptLoad = true,
+                ProtectExistingFileOnLoadFailure = true,
+                ConfigureModel = configured =>
+                {
+                    configured.RegisterApplicator(new ScopedInputBindingsApplicator(configured, this));
+                    configured.RegisterApplicator(new GameplayPreferenceSettingsApplicator(configured));
+                    configureCustomSections?.Invoke(configured, locationProvider);
+                }
+            });
         _graphicsApplicator = model.GetApplicator<GodotGraphicsSettings>();
-        model.RegisterApplicator(new GodotAccessibilitySettings(model, OnAccessibilityApplied));
-        model.RegisterApplicator(new ScopedInputBindingsApplicator(model, this));
-        model.RegisterApplicator(new GameplayPreferenceSettingsApplicator(model));
-        configureCustomSections?.Invoke(model, locationProvider);
 
         ApplyDefaults(model);
+        _lastSaveFailed = false;
         _model = model;
         _system = new SettingsSystem(model, dispatcher: dispatcher);
     }
@@ -377,19 +393,12 @@ internal sealed partial class GameSettingsService
     private async Task LoadDocumentAsync(CancellationToken cancellationToken)
     {
         var model = RequireModel();
-        try
+        await model.InitializeAsync(cancellationToken).ConfigureAwait(true);
+        if (model.IsWriteProtected)
         {
-            await model.InitializeAsync(cancellationToken).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _skipWrites = true;
             ApplyDefaults(model);
-            ReportWarning($"Unable to read settings file; falling back to defaults: {ex.Message}");
+            ReportWarning(
+                $"Unable to read settings file; falling back to defaults: {model.LastLoadFailure?.Message ?? "corrupt settings"}");
         }
 
         SanitizeLoadedModel(model);
@@ -398,11 +407,7 @@ internal sealed partial class GameSettingsService
 
     private async Task PersistAndNotifyAsync()
     {
-        if (_skipWrites)
-        {
-            _hasSessionOnlyChanges = true;
-        }
-        else if (_model?.IsAcceptingChanges == true)
+        if (_model?.IsAcceptingChanges == true)
         {
             try
             {
@@ -422,7 +427,7 @@ internal sealed partial class GameSettingsService
     private static void OnAccessibilityApplied(AccessibilitySettings data) =>
         UiTypography.SetPresetIndex(data.TextScaleIndex);
 
-    private ISettingsModel RequireModel() =>
+    private SettingsModel<UnifiedSettingsDataRepository> RequireModel() =>
         _model ?? throw new InvalidOperationException("GameSettingsService has not been initialized.");
 
     private SettingsSystem RequireSystem() =>

@@ -9,12 +9,12 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-WHEEL_VERSION = "2.3.1"
+WHEEL_VERSION = "2.4.0"
 WHEEL_URL = (
     "https://github.com/GeWuYou/GFramework/releases/download/"
-    f"v5.3.1/gframework_game_tools-{WHEEL_VERSION}-py3-none-any.whl"
+    f"v5.4.0/gframework_game_tools-{WHEEL_VERSION}-py3-none-any.whl"
 )
-WHEEL_SHA256 = "c130159f18d8a68b114e7c144c6200e3bd6ea4756394ba6fc2d8a43fef5dd91d"
+WHEEL_SHA256 = "302233717f7eaceb3be2dabb5409069cf0a9830c70f70e7c97ae895619def091"
 
 try:
     from gframework_game_tools.auto_tag_cli import (

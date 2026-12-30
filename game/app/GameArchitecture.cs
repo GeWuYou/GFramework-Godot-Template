@@ -6,7 +6,6 @@ using GFramework.Game.Abstractions.Runtime;
 using GFramework.Game.Abstractions.Scene;
 using GFramework.Game.Abstractions.UI;
 using GFramework.Game.Data;
-using GFramework.Game.Runtime;
 using GFramework.Game.UI;
 using GFramework.Godot.Host;
 using GFramework.Godot.Localization;
@@ -43,13 +42,6 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
         services.AddDocumentStorage(host.Documents);
         services.AddSingleton(_ => new GodotPauseHandler(host.GetTree()));
 
-        services.AddSceneTransitionCoordinator(
-            host.Transition,
-            defaultSkipAnimation: host.IsSmokeMode,
-            dispatcher: dispatcher,
-            pauseDuringTransition: true,
-            pauseGroup: PauseGroup.Gameplay);
-
         services.AddGodotGameRuntime(
             dispatcher,
             CreateRoutes(),
@@ -61,6 +53,8 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
             options: new GodotRuntimeOptions
             {
                 WireUiInputBridge = true,
+                PauseDuringTransition = true,
+                TransitionPauseGroup = PauseGroup.Gameplay,
                 UiInputBridge = new GodotUiInputBridgeOptions
                 {
                     UnhandledCancelAsync = HandleUnhandledCancelAsync
