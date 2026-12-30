@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This document defines repository-wide invariants, progressive-disclosure documentation routes, and verification workflows for `TemplateGame` (Godot `4.8` .NET + .NET `10.0.403` + GFramework `5.3.0`).
+This document defines repository-wide invariants, progressive-disclosure documentation routes, and verification workflows for `TemplateGame` (Godot `4.8` .NET + .NET `10.0.403` + GFramework `5.3.1`).
 
 All contributors and AI agents must follow these rules when modifying this repository.
 
@@ -21,7 +21,7 @@ The solution root is `TemplateGame.sln` targeting `net10.0` with SDK `10.0.403` 
 - `src/TemplateGame.Core/`: Pure C# domain, simulation, and embedded JSON rules (`IsAotCompatible=true`). Zero `Godot.*`, `GFramework.Godot.*`, or DI dependencies (`GF_Arch_001`). See [src/TemplateGame.Core/AGENTS.md](src/TemplateGame.Core/AGENTS.md).
 - `game/`: Godot `4.8` .NET host (`game/TemplateGame.csproj`), scenes, UI theme, audio, save/settings, and gettext `.po` catalogs. See [game/AGENTS.md](game/AGENTS.md).
 - `tests/TemplateGame.Core.Tests/`: Fast NUnit suite for domain logic, catalogs, and architecture contracts without requiring the Godot binary.
-- `game_tools.toml`, `.agents/skills/`, & `scripts/`: `gft` (`2.3.0`) config, synced skills, thin wrappers (`scripts/dev.py`, `scripts/auto_tag.py`), `scripts/localization/domains.json`, and `scripts/tests/`.
+- `game_tools.toml`, `.agents/skills/`, & `scripts/`: `gft` (`2.3.1`) config, synced skills, thin wrappers (`scripts/dev.py`, `scripts/auto_tag.py`), `scripts/localization/domains.json`, and `scripts/tests/`.
 
 ## Non-Negotiable Quality Gates
 
@@ -57,7 +57,7 @@ Then regenerate lockfiles (`gft restore --configuration Release --update-locks` 
 - Keep PRs focused, include verification commands/outputs, and never commit generated build outputs or local secrets.
 
 <!-- gframework:ai-index:start -->
-## GFramework AI Index (v5.3.0)
+## GFramework AI Index (v5.3.1)
 - Installed packages (14): `GeWuYou.GFramework.Analyzers`, `GeWuYou.GFramework.Core`, `GeWuYou.GFramework.Core.Abstractions`, `GeWuYou.GFramework.Game`, `GeWuYou.GFramework.Game.Abstractions`, `GeWuYou.GFramework.Game.SourceGenerators` (+8 more)
 - Mandatory discovery rule: Before implementing infrastructure or guessing framework APIs, run `gft api search <query>` and `gft api show <TypeOrMember> [--signatures]`.
 

@@ -1,12 +1,12 @@
 # GFramework-Godot-Template
 
-A modern **Godot 4.8 (.NET)** + **.NET 10** + **GFramework 5.3.0** game template with a strict 3-project architecture, single-line `GeWuYou.GFramework.Godot.All` adoption, compile-time Roslyn quality gates (`GodotGameStrict`), deterministic locked NuGet restores, typed `.po` localization (`LocalizationKeys`), offline NuGet AI skill sync (`gft ai sync`), and declarative `gframework-game-tools 2.3.0` (`gft` CLI) verification tooling.
+A modern **Godot 4.8 (.NET)** + **.NET 10** + **GFramework 5.3.1** game template with a strict 3-project architecture, single-line `GeWuYou.GFramework.Godot.All` adoption, compile-time Roslyn quality gates (`GodotGameStrict`), deterministic locked NuGet restores, typed `.po` localization (`LocalizationKeys`), offline NuGet AI skill sync (`gft ai sync`), and declarative `gframework-game-tools 2.3.1` (`gft` CLI) verification tooling.
 
 ## Architecture Overview
 
 ```text
 TemplateGame.sln
-├── game_tools.toml                 # Declarative gframework-game-tools 2.3.0 (gft CLI) configuration
+├── game_tools.toml                 # Declarative gframework-game-tools 2.3.1 (gft CLI) configuration
 ├── .agents/skills/gframework-*     # Synced GFramework AI skills (enforced via `gft ai sync --check`)
 ├── src/TemplateGame.Core/          # Pure C# simulation, rules, and AOT-safe JSON catalog (zero Godot refs)
 ├── game/                           # Godot 4.8 .NET host, scenes, UI presentation, and gettext .po catalogs
@@ -20,7 +20,7 @@ TemplateGame.sln
 ### Key Guardrails Built In
 
 - **Strict Layer Isolation**: `TemplateGame.Core` enforces `IsAotCompatible=true` and forbids `Godot.*`, `GFramework.Godot.*`, and DI container references (`GF_Arch_001`, `GF_Arch_002`).
-- **Compile-Time Analyzer Gates**: Powered by `GeWuYou.GFramework.Godot.All` (`5.3.0`, bundling runtime + `Game.SourceGenerators` + `Godot.SourceGenerators` + `Analyzers`), `GeWuYou.GFramework.Analyzers` (`5.3.0`, `GodotGameStrict` preset), and `Meziantou.Analyzer` (`3.0.344`) via `.editorconfig`:
+- **Compile-Time Analyzer Gates**: Powered by `GeWuYou.GFramework.Godot.All` (`5.3.1`, bundling runtime + `Game.SourceGenerators` + `Godot.SourceGenerators` + `Analyzers`), `GeWuYou.GFramework.Analyzers` (`5.3.1`, `GodotGameStrict` preset), and `Meziantou.Analyzer` (`3.0.344`) via `.editorconfig`:
   - File and method ceilings (`GF_Size_001`–`GF_Size_003`, `MA0051`).
   - Zero runtime reflection / trim-safe serialization (`GF_Reflect_001`, `IL2026`, `IL3050`, `IL2060`, `IL2070`, `IL2075`).
   - Determinism, Godot UI, input-action, typed localization, storage, and async lifecycle safety (`GF_Det_001`, `GF_Godot_001`–`GF_Godot_006`, `GF_Life_001`–`GF_Life_003`).
@@ -32,11 +32,11 @@ TemplateGame.sln
 ## Prerequisites
 
 - **.NET SDK `10.0.403`** (pinned in `global.json`) with the `.NET 10` runtime.
-- **Python `3.11+`** with **`gframework-game-tools 2.3.0`** installed (zero third-party runtime dependencies):
+- **Python `3.11+`** with **`gframework-game-tools 2.3.1`** installed (zero third-party runtime dependencies):
   ```bash
-  curl -fsSL https://github.com/GeWuYou/GFramework/releases/download/v5.3.0/gframework_game_tools-2.3.0-py3-none-any.whl -o gframework_game_tools-2.3.0-py3-none-any.whl
-  echo '1a4607337fab799a40cc71783bae5fb956a66ffdd3c21a5188afd309a4de59e1  gframework_game_tools-2.3.0-py3-none-any.whl' | sha256sum -c -
-  python3 -m pip install --no-deps gframework_game_tools-2.3.0-py3-none-any.whl
+  curl -fsSL https://github.com/GeWuYou/GFramework/releases/download/v5.3.1/gframework_game_tools-2.3.1-py3-none-any.whl -o gframework_game_tools-2.3.1-py3-none-any.whl
+  echo 'c130159f18d8a68b114e7c144c6200e3bd6ea4756394ba6fc2d8a43fef5dd91d  gframework_game_tools-2.3.1-py3-none-any.whl' | sha256sum -c -
+  python3 -m pip install --no-deps gframework_game_tools-2.3.1-py3-none-any.whl
   gft --version
   ```
 - **Godot `4.8` (.NET / Mono)** — install automatically into a verified per-user cache with:

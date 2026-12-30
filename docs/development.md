@@ -1,6 +1,6 @@
 # Development & Verification Guide
 
-This guide covers daily engineering workflows, `gft` quality gates, lockfile management, progressive-disclosure `AGENTS.md` files, and compile-time analyzer rules for `TemplateGame` (Godot `4.8` .NET + .NET `10.0.403` + GFramework `5.3.0`).
+This guide covers daily engineering workflows, `gft` quality gates, lockfile management, progressive-disclosure `AGENTS.md` files, and compile-time analyzer rules for `TemplateGame` (Godot `4.8` .NET + .NET `10.0.403` + GFramework `5.3.1`).
 
 ## 1. Environment Bootstrap
 
