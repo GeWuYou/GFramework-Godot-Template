@@ -1,3 +1,5 @@
+using GFramework.Core.Abstractions.Storage;
+using GFramework.Game.Storage;
 using GFramework.Godot.Acceptance;
 using GFramework.Godot.Generated;
 using Godot;
@@ -5,7 +7,10 @@ using TemplateGame.App;
 using TemplateGame.Audio;
 using TemplateGame.Gameplay;
 using TemplateGame.Localization;
+using TemplateGame.Save;
+using TemplateGame.Settings;
 using static GFramework.Godot.Acceptance.GodotAcceptance;
+using JsonSerializer = GFramework.Game.Serializer.JsonSerializer;
 
 namespace TemplateGame.Acceptance;
 
@@ -266,6 +271,7 @@ internal static class GameSmoke
         }
 
         await VerifyDebouncedAutosaveAsync(root, screen, advanceButton).ConfigureAwait(true);
+        await VerifyManualSavePreservesConcurrentDirtyAsync().ConfigureAwait(true);
 
         var infoButton = screen.FindChild("GameplayInfoButton", true, false) as Button
             ?? throw new InvalidOperationException("GameplayInfoButton not found on GameplayScreen.");
@@ -322,7 +328,7 @@ internal static class GameSmoke
         var earlyTick = await saveService.TickAutosaveAsync(1.0, screen.CreateCheckpointSnapshot).ConfigureAwait(true);
         if (earlyTick is not null || !saveService.HasPendingAutosave)
         {
-            throw new InvalidOperationException("DirtyFlushDebouncePolicy flushed before idle/min-interval thresholds elapsed.");
+            throw new InvalidOperationException("GuardedSaveWorkflow debounce flushed before idle/min-interval thresholds elapsed.");
         }
 
         var debouncedResult = await saveService.TickAutosaveAsync(3.1, screen.CreateCheckpointSnapshot).ConfigureAwait(true);
@@ -341,7 +347,7 @@ internal static class GameSmoke
         var throttledTick = await saveService.TickAutosaveAsync(2.0, screen.CreateCheckpointSnapshot).ConfigureAwait(true);
         if (throttledTick is not null || !saveService.HasPendingAutosave)
         {
-            throw new InvalidOperationException("DirtyFlushDebouncePolicy did not enforce MinIntervalSeconds between regular flushes.");
+            throw new InvalidOperationException("GuardedSaveWorkflow debounce did not enforce MinIntervalSeconds between regular flushes.");
         }
 
         var flushedResult = await screen.FlushPendingAutosaveAsync().ConfigureAwait(true);
@@ -359,6 +365,81 @@ internal static class GameSmoke
         if (screen.ToastStack.Controller.ActiveMessages.Count != toastCountBefore)
         {
             throw new InvalidOperationException("Background debounced autosaves must remain silent without spamming toasts.");
+        }
+    }
+
+    private static async Task VerifyManualSavePreservesConcurrentDirtyAsync()
+    {
+        var serializer = new JsonSerializer(GameSettingsJsonContext.Default);
+        var storage = new GatedSnapshotWriteStorage(new InMemoryStorage(serializer));
+        await using var saveService = new GameSaveService(storage);
+
+        saveService.MarkCheckpointDirty();
+        var manualSaveTask = saveService.SaveCheckpointAsync(new GameRunCheckpoint(GameRunCheckpoint.CurrentVersion, Turn: 2, Score: 20, Lives: 3));
+        try
+        {
+            await storage.WaitUntilFirstWriteEnteredAsync().ConfigureAwait(true);
+            saveService.MarkCheckpointDirty();
+        }
+        finally
+        {
+            storage.ReleaseFirstWrite();
+        }
+
+        var manualResult = await manualSaveTask.ConfigureAwait(true);
+        if (!manualResult.Succeeded || !saveService.HasPendingAutosave)
+        {
+            throw new InvalidOperationException("Manual save completion must preserve dirty marks raised while the write was in flight.");
+        }
+
+        var followUp = await saveService
+            .FlushPendingAutosaveAsync(() => new GameRunCheckpoint(GameRunCheckpoint.CurrentVersion, Turn: 3, Score: 35, Lives: 3))
+            .ConfigureAwait(true);
+        var reloaded = await saveService.LoadCheckpointAsync().ConfigureAwait(true);
+        if (followUp is not { Succeeded: true } || saveService.HasPendingAutosave || reloaded is not { Turn: 3, Score: 35 })
+        {
+            throw new InvalidOperationException("Follow-up autosave after concurrent manual save did not persist the newer checkpoint.");
+        }
+    }
+
+    private sealed class GatedSnapshotWriteStorage(IStorage inner) : IStorage
+    {
+        private readonly TaskCompletionSource _writeEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _allowWrite = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _gatedWriteCount;
+
+        public Task WaitUntilFirstWriteEnteredAsync() => _writeEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        public void ReleaseFirstWrite() => _allowWrite.TrySetResult();
+
+        public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken = default) => inner.ExistsAsync(key, cancellationToken);
+        public Task<T> ReadAsync<T>(string key, CancellationToken cancellationToken = default) => inner.ReadAsync<T>(key, cancellationToken);
+        public Task WriteAsync<T>(string key, T value, CancellationToken cancellationToken = default) => inner.WriteAsync(key, value, cancellationToken);
+        public Task DeleteAsync(string key, CancellationToken cancellationToken = default) => inner.DeleteAsync(key, cancellationToken);
+        public Task<IReadOnlyList<string>> ListDirectoriesAsync(string path = "", CancellationToken cancellationToken = default) => inner.ListDirectoriesAsync(path, cancellationToken);
+        public Task<IReadOnlyList<string>> ListFilesAsync(string path = "", CancellationToken cancellationToken = default) => inner.ListFilesAsync(path, cancellationToken);
+        public Task<bool> DirectoryExistsAsync(string path, CancellationToken cancellationToken = default) => inner.DirectoryExistsAsync(path, cancellationToken);
+        public Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default) => inner.CreateDirectoryAsync(path, cancellationToken);
+        public Task<StorageSnapshot> ReadSnapshotAsync(string key, CancellationToken cancellationToken = default) => inner.ReadSnapshotAsync(key, cancellationToken);
+
+        public async Task<bool> TryCreateSnapshotAsync(string key, StorageSnapshot snapshot, CancellationToken cancellationToken = default)
+        {
+            await GateFirstWriteAsync(cancellationToken).ConfigureAwait(false);
+            return await inner.TryCreateSnapshotAsync(key, snapshot, cancellationToken).ConfigureAwait(false);
+        }
+
+        public async Task WriteSnapshotAsync(string key, StorageSnapshot snapshot, CancellationToken cancellationToken = default)
+        {
+            await GateFirstWriteAsync(cancellationToken).ConfigureAwait(false);
+            await inner.WriteSnapshotAsync(key, snapshot, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task GateFirstWriteAsync(CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref _gatedWriteCount) == 1)
+            {
+                _writeEntered.TrySetResult();
+                await _allowWrite.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 }

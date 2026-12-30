@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This document defines repository-wide invariants, progressive-disclosure documentation routes, and verification workflows for `TemplateGame` (Godot `4.8` .NET + .NET `10.0.403` + GFramework `5.3.1`).
+This document defines repository-wide invariants, progressive-disclosure documentation routes, and verification workflows for `TemplateGame` (Godot `4.8` .NET + .NET `10.0.403` + GFramework `5.4.0`).
 
 All contributors and AI agents must follow these rules when modifying this repository.
 
@@ -21,7 +21,7 @@ The solution root is `TemplateGame.sln` targeting `net10.0` with SDK `10.0.403` 
 - `src/TemplateGame.Core/`: Pure C# domain, simulation, and embedded JSON rules (`IsAotCompatible=true`). Zero `Godot.*`, `GFramework.Godot.*`, or DI dependencies (`GF_Arch_001`). See [src/TemplateGame.Core/AGENTS.md](src/TemplateGame.Core/AGENTS.md).
 - `game/`: Godot `4.8` .NET host (`game/TemplateGame.csproj`), scenes, UI theme, audio, save/settings, and gettext `.po` catalogs. See [game/AGENTS.md](game/AGENTS.md).
 - `tests/TemplateGame.Core.Tests/`: Fast NUnit suite for domain logic, catalogs, and architecture contracts without requiring the Godot binary.
-- `game_tools.toml`, `.agents/skills/`, & `scripts/`: `gft` (`2.3.1`) config, synced skills, thin wrappers (`scripts/dev.py`, `scripts/auto_tag.py`), `scripts/localization/domains.json`, and `scripts/tests/`.
+- `game_tools.toml`, `.agents/skills/`, & `scripts/`: `gft` (`2.4.0`) config, synced skills, thin wrappers (`scripts/dev.py`, `scripts/auto_tag.py`), `scripts/localization/domains.json`, and `scripts/tests/`.
 
 ## Non-Negotiable Quality Gates
 
@@ -57,7 +57,7 @@ Then regenerate lockfiles (`gft restore --configuration Release --update-locks` 
 - Keep PRs focused, include verification commands/outputs, and never commit generated build outputs or local secrets.
 
 <!-- gframework:ai-index:start -->
-## GFramework AI Index (v5.3.1)
+## GFramework AI Index (v5.4.0)
 - Installed packages (14): `GeWuYou.GFramework.Analyzers`, `GeWuYou.GFramework.Core`, `GeWuYou.GFramework.Core.Abstractions`, `GeWuYou.GFramework.Game`, `GeWuYou.GFramework.Game.Abstractions`, `GeWuYou.GFramework.Game.SourceGenerators` (+8 more)
 - Mandatory discovery rule: Before implementing infrastructure or guessing framework APIs, run `gft api search <query>` and `gft api show <TypeOrMember> [--signatures]`.
 
@@ -65,18 +65,18 @@ Then regenerate lockfiles (`gft restore --configuration Release --update-locks` 
 | --- | --- | --- |
 | Roslyn analyzers, presets (GodotGameStrict/… | `analyzers-and-sourcegen` (GFramework.Analyzers) | Manual GetNode string lookups, raw Input action… |
 | Composition root, DI wiring, and ordered In… | `Architecture` (GFramework.Core) | Global service locators or static singletons; I… |
+| Zero-alloc performance monitoring, exclusiv… | `RuntimePerformanceMonitor` (GFramework.Core) | Ad-hoc Stopwatch nested-scope subtractors or cu… |
 | Typed event bus, reactive properties, HFSM… | `EventBus` (GFramework.Core) | Ad-hoc static event brokers without IDisposable… |
 | Engine-free gameplay tags, gamepad stick ma… | `GameplayTag` (GFramework.Gameplay.Common) | String-splitting tag hierarchies or ad-hoc dead… |
-| Godot 4.8 architecture host, main-thread di… | `GodotGameHost` (GFramework.Godot) | Raw System.IO.File writes under user:// instead… |
-| Gamepad input helpers, device-switch hyster… | `GodotGamepadInputHelper` (GFramework.Godot) | Ad-hoc JoypadMotion deadzone polling, flickerin… |
+| Grouped audio service, frame deduplication,… | `GodotAudioService` (GFramework.Godot) | Per-frame duplicate SFX triggers, unguarded Sub… |
+| Godot 4.8 architecture host, storage/settin… | `GodotGameHost` (GFramework.Godot) | Raw System.IO.File writes under user:// instead… |
+| UI input bridge, zero-poll GamepadOnly focu… | `GodotUiInputBridge` (GFramework.Godot) | Ad-hoc JoypadMotion deadzone polling, flickerin… |
 | Isolated headless acceptance harness, diagn… | `GodotAcceptance` (GFramework.Godot.Acceptance) | Ad-hoc CLI flag parsers that mutate live user:/… |
-| Toasts, anchored popovers, button feedback,… | `GodotToastStack` (GFramework.Godot) | Custom floating toast stacks or viewport-clampe… |
-| Pooled VFX/Sprite2D budgets, procedural hol… | `CombatFeelCoordinator` (GFramework.Godot.Vfx) | Unbounded per-hit Instantiate() particle/Sprite… |
+| Settings shell, tooltips, confirm dialogs,… | `GodotSettingsShell` (GFramework.Godot) | Custom floating toast stacks, tooltip overlays,… |
+| Pooled VFX/Sprite2D budgets, directional ki… | `CombatFeelCoordinator` (GFramework.Godot.Vfx) | Unbounded per-hit Instantiate() particle/Sprite… |
 | Godot ENet multiplayer peer transport and U… | `GodotEnetPeerTransport<TEnvelope>` (GFramework.Godot… | Raw ENetMultiplayerPeer boilerplate or hand-rol… |
-| Engine-free settings data contracts and loc… | `LocalizationSettingsOptions` (GFramework.Game.Abstra… | Hardcoded locale fallback tables duplicated bet… |
-| Single-layer UTF-8 settings persistence, se… | `UnifiedSettingsDataRepository` (GFramework.Game) | Custom ConfigFile or raw JSON settings writers… |
-| Atomic versioned saves, corrupt/backup side… | `VersionedDocumentStore<T>` (GFramework.Game) | Direct System.IO.File.WriteAllText/WriteAllByte… |
-| ... | Run `gft api search <query>` (+6 more) | - |
+| Engine-free settings contracts, shutdown fl… | `LocalizationSettingsOptions` (GFramework.Game.Abstra… | Hardcoded locale fallback tables or ad-hoc UI s… |
+| ... | Run `gft api search <query>` (+8 more) | - |
 
 ### Optional / When NOT to Use
 - `GeWuYou.GFramework.Cqrs`: Skip for small prototypes or simple direct method calls where request/handler indirection…
