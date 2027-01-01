@@ -1,6 +1,6 @@
 # GFramework-Godot-Template
 
-A modern **Godot 4.8 (.NET)** + **.NET 10** + **GFramework 5.4.0** game template with a strict 3-project architecture, single-line `GeWuYou.GFramework.Godot.All` adoption, compile-time Roslyn quality gates (`GodotGameStrict`), deterministic locked NuGet restores, typed `.po` localization (`LocalizationKeys`), offline NuGet AI skill sync (`gft ai sync`), and declarative `gframework-game-tools 2.4.0` (`gft` CLI) verification tooling.
+A modern **Godot 4.8 (.NET)** + **.NET 10** + **GFramework 5.5.0** game template with a strict 3-project architecture, single-line `GeWuYou.GFramework.Godot.All` adoption, compile-time Roslyn quality gates (`GodotGameStrict`), deterministic locked NuGet restores, typed `.po` localization (`LocalizationKeys`), offline NuGet AI skill sync (`gft ai sync`), and declarative `gframework-game-tools 2.4.0` (`gft` CLI) verification tooling.
 
 ## Architecture Overview
 
@@ -20,7 +20,7 @@ TemplateGame.sln
 ### Key Guardrails Built In
 
 - **Strict Layer Isolation**: `TemplateGame.Core` enforces `IsAotCompatible=true` and forbids `Godot.*`, `GFramework.Godot.*`, and DI container references (`GF_Arch_001`, `GF_Arch_002`).
-- **Compile-Time Analyzer Gates**: Powered by `GeWuYou.GFramework.Godot.All` (`5.4.0`, bundling runtime + `Game.SourceGenerators` + `Godot.SourceGenerators` + `Analyzers`), `GeWuYou.GFramework.Analyzers` (`5.4.0`, `GodotGameStrict` preset), and `Meziantou.Analyzer` (`3.0.344`) via `.editorconfig`:
+- **Compile-Time Analyzer Gates**: Powered by `GeWuYou.GFramework.Godot.All` (`5.5.0`, bundling runtime + `Game.SourceGenerators` + `Godot.SourceGenerators` + `Analyzers`), `GeWuYou.GFramework.Analyzers` (`5.5.0`, `GodotGameStrict` preset), and `Meziantou.Analyzer` (`3.0.344`) via `.editorconfig`:
   - File and method ceilings (`GF_Size_001`–`GF_Size_003`, `MA0051`).
   - Zero runtime reflection / trim-safe serialization (`GF_Reflect_001`, `IL2026`, `IL3050`, `IL2060`, `IL2070`, `IL2075`).
   - Determinism, Godot UI, input-action, typed localization, storage, and async lifecycle safety (`GF_Det_001`, `GF_Godot_001`–`GF_Godot_006`, `GF_Life_001`–`GF_Life_003`).

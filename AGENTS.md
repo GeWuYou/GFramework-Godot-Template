@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This document defines repository-wide invariants, progressive-disclosure documentation routes, and verification workflows for `TemplateGame` (Godot `4.8` .NET + .NET `10.0.403` + GFramework `5.4.0`).
+This document defines repository-wide invariants, progressive-disclosure documentation routes, and verification workflows for `TemplateGame` (Godot `4.8` .NET + .NET `10.0.403` + GFramework `5.5.0`).
 
 All contributors and AI agents must follow these rules when modifying this repository.
 
@@ -57,7 +57,7 @@ Then regenerate lockfiles (`gft restore --configuration Release --update-locks` 
 - Keep PRs focused, include verification commands/outputs, and never commit generated build outputs or local secrets.
 
 <!-- gframework:ai-index:start -->
-## GFramework AI Index (v5.4.0)
+## GFramework AI Index (v5.5.0)
 - Installed packages (14): `GeWuYou.GFramework.Analyzers`, `GeWuYou.GFramework.Core`, `GeWuYou.GFramework.Core.Abstractions`, `GeWuYou.GFramework.Game`, `GeWuYou.GFramework.Game.Abstractions`, `GeWuYou.GFramework.Game.SourceGenerators` (+8 more)
 - Mandatory discovery rule: Before implementing infrastructure or guessing framework APIs, run `gft api search <query>` and `gft api show <TypeOrMember> [--signatures]`.
 

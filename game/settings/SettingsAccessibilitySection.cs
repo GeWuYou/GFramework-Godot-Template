@@ -64,7 +64,7 @@ internal sealed class SettingsAccessibilitySection : ITemplateSettingsSection
             OnChanged: _ => NotifyDirty(),
             ValueFormatter: static v => SettingsRowFactory.FormatPercentage(v / 100.0)));
         _screenShakeSlider.Name = "ScreenShakeSlider";
-        _screenShakeValueLabel.ThemeTypeVariation = "NumericHudLabel";
+        _screenShakeValueLabel.ThemeTypeVariation = ThemeVariations.NumericHudLabel;
         box.AddChild(_screenShakeRow);
 
         (_highContrastRow, _highContrastLabel, _highContrastToggle) = AddToggle(box, rows, "HighContrastToggle", false);

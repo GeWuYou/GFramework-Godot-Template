@@ -15,6 +15,7 @@
     <ProjectReference Include="../src/TemplateGame.Core/TemplateGame.Core.csproj" />
     <PackageReference Include="GeWuYou.GFramework.Godot.All" Version="$(GFrameworkVersion)" />
     <AdditionalFiles Include="default_bus_layout.tres" />
+    <AdditionalFiles Include="presentation\template_theme.tres" />
     <AdditionalFiles Include="localization\**\*.po" />
     <AdditionalFiles Include="**\*.tscn" />
   </ItemGroup>

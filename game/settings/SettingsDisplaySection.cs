@@ -163,7 +163,7 @@ internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : I
             OnChanged: _ => NotifyDirty(),
             ValueFormatter: SettingsRowFactory.FormatPercentage));
         _uiScaleSlider.Name = "UiScaleSlider";
-        _uiScaleValueLabel.ThemeTypeVariation = "NumericHudLabel";
+        _uiScaleValueLabel.ThemeTypeVariation = ThemeVariations.NumericHudLabel;
         box.AddChild(_uiScaleRow);
 
         (_textSizeRow, _textSizeLabel, _textSizeOption) = AddOptionRow(box, rows, "TextSizeOption", [string.Empty, string.Empty, string.Empty], _ => NotifyDirty());

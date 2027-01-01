@@ -121,35 +121,35 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
         var card = new PanelContainer
         {
             Name = "DiagnosticsExportCard",
-            ThemeTypeVariation = "PanelRecessed",
+            ThemeTypeVariation = ThemeVariations.PanelRecessed,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
 
-        var stack = new VBoxContainer { ThemeTypeVariation = "VBoxCompact", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var stack = new VBoxContainer { ThemeTypeVariation = ThemeVariations.VBoxCompact, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         card.AddChild(stack);
 
         _exportCardTitle = new Label
         {
             Name = "DiagCardTitleLabel",
-            ThemeTypeVariation = "SectionLabel",
+            ThemeTypeVariation = ThemeVariations.SectionLabel,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
         _exportCardDesc = new Label
         {
             Name = "DiagCardDescLabel",
-            ThemeTypeVariation = "MutedLabel",
+            ThemeTypeVariation = ThemeVariations.MutedLabel,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             AutowrapMode = TextServer.AutowrapMode.WordSmart
         };
         stack.AddChild(_exportCardTitle);
         stack.AddChild(_exportCardDesc);
 
-        var row = new HBoxContainer { ThemeTypeVariation = "HBoxCompact", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var row = new HBoxContainer { ThemeTypeVariation = ThemeVariations.HBoxCompact, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 
         _exportBundleButton = new Button
         {
             Name = "ExportDiagnosticBundleButton",
-            ThemeTypeVariation = "PrimaryButton",
+            ThemeTypeVariation = ThemeVariations.PrimaryButton,
             CustomMinimumSize = new Vector2(168f, 36f)
         };
         _exportBundleButton.Pressed += OnExportPressed;
@@ -157,7 +157,7 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
         _openDirButton = new Button
         {
             Name = "OpenExportDirButton",
-            ThemeTypeVariation = "CompactSecondaryButton",
+            ThemeTypeVariation = ThemeVariations.CompactSecondaryButton,
             CustomMinimumSize = new Vector2(132f, 36f)
         };
         _openDirButton.Pressed += OnOpenFolderPressed;
@@ -169,7 +169,7 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
         _exportStatusLabel = new Label
         {
             Name = "ExportStatusLabel",
-            ThemeTypeVariation = "MutedLabel",
+            ThemeTypeVariation = ThemeVariations.MutedLabel,
             Visible = false,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             ClipText = true,

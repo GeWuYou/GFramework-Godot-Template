@@ -39,7 +39,7 @@ internal sealed class SettingsControlsSection(
         _bindingDraft = settings.CreateInputBindingDraft(settings.InputBindings.Overrides);
 
         var page = SettingsSectionUiHelpers.CreatePageColumn();
-        var header = new HBoxContainer { ThemeTypeVariation = "HBoxStandard", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var header = new HBoxContainer { ThemeTypeVariation = ThemeVariations.HBoxStandard, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 
         _headerTitle = rows.CreateSectionHeader(string.Empty);
         _headerTitle.Name = "ControlsHeaderLabel";
@@ -48,7 +48,7 @@ internal sealed class SettingsControlsSection(
         _resetButton = new Button
         {
             Name = "ResetKeybindsButton",
-            ThemeTypeVariation = "CompactSecondaryButton",
+            ThemeTypeVariation = ThemeVariations.CompactSecondaryButton,
             CustomMinimumSize = new Vector2(132f, 34f)
         };
         _resetButton.Pressed += OnResetKeybindsPressed;
@@ -60,7 +60,7 @@ internal sealed class SettingsControlsSection(
         _noticeLabel = new Label
         {
             Name = "KeybindNoticeLabel",
-            ThemeTypeVariation = "MutedLabel",
+            ThemeTypeVariation = ThemeVariations.MutedLabel,
             Visible = false,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             AutowrapMode = TextServer.AutowrapMode.WordSmart

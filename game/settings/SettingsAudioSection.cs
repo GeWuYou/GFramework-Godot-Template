@@ -141,7 +141,7 @@ internal sealed class SettingsAudioSection(
             OnChanged: _ => OnAudioControlChanged(),
             ValueFormatter: static v => SettingsRowFactory.FormatPercentage(v / 100.0)));
         slider.Name = name;
-        valueLabel.ThemeTypeVariation = "NumericHudLabel";
+        valueLabel.ThemeTypeVariation = ThemeVariations.NumericHudLabel;
         box.AddChild(row);
         return (row, label, slider, valueLabel);
     }

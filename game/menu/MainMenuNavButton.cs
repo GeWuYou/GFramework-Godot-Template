@@ -1,3 +1,4 @@
+using GFramework.Godot.Generated;
 using GFramework.Godot.UI;
 using Godot;
 
@@ -207,7 +208,7 @@ public partial class MainMenuNavButton : Button
 
     private void ApplyPrimaryStyles(bool hasSubtitle)
     {
-        ThemeTypeVariation = "PrimaryButton";
+        ThemeTypeVariation = ThemeVariations.PrimaryButton;
 
         if (!hasSubtitle)
         {
@@ -225,7 +226,7 @@ public partial class MainMenuNavButton : Button
     }
 
     private void ApplySecondaryOpenStyles() =>
-        ThemeTypeVariation = _compact ? "MenuSecondaryButtonCompact" : "MenuSecondaryButton";
+        ThemeTypeVariation = _compact ? ThemeVariations.MenuSecondaryButtonCompact : ThemeVariations.MenuSecondaryButton;
 
     private Label EnsureSubtitleLabel()
     {
@@ -237,7 +238,7 @@ public partial class MainMenuNavButton : Button
         _subtitleLabel = new Label
         {
             Name = "PrimarySubtitle",
-            ThemeTypeVariation = "MutedLabel",
+            ThemeTypeVariation = ThemeVariations.MutedLabel,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,

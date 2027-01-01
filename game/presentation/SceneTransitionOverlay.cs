@@ -1,3 +1,4 @@
+using GFramework.Godot.Generated;
 using GFramework.Godot.Scene;
 using GFramework.Godot.UI;
 using Godot;
@@ -88,7 +89,7 @@ public partial class SceneTransitionOverlay : GodotSceneTransitionCurtain
         _headingLabel = new Label
         {
             Name = "TransitionHeadingLabel",
-            ThemeTypeVariation = "TitleLabel",
+            ThemeTypeVariation = ThemeVariations.TitleLabel,
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };

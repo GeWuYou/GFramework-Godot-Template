@@ -9,7 +9,7 @@ using TemplateGame.Localization;
 namespace TemplateGame.Presentation;
 
 /// <summary>
-///     局内 ESC 暂停菜单浮层（通过 <see cref="IUiService" /> 保留路由挂载于 Layer 70，自动推入 <c>PauseGroup.Gameplay</c>）：
+///     局内 ESC 暂停菜单浮层（基于 <see cref="GodotModalShell" /> 装配，通过 <see cref="IUiService" /> 保留路由挂载于 Layer 70）：
 ///     提供「继续游戏 / 系统设置 / 重新开始(破坏性二次确认) / 返回主菜单(破坏性二次确认)」闭环。
 /// </summary>
 internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotUiInitialFocus, IGodotUiLifecycle
@@ -20,16 +20,19 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
     private Action _onReturnMenu = null!;
     private Func<CancellationToken, Task<UiOperationResult>>? _closeRouteAsync;
     private CancellationTokenSource? _confirmDialogCts;
-    private bool _built;
+    private GodotModalShell? _shell;
 
-    private PanelContainer _card = null!;
     private Label _titleLabel = null!;
     private Button _resumeButton = null!;
     private Button _settingsButton = null!;
     private Button _restartButton = null!;
     private Button _returnMenuButton = null!;
 
-    internal PauseMenuModal() => Visible = false;
+    internal PauseMenuModal()
+    {
+        Name = "PauseMenuModal";
+        Visible = false;
+    }
 
     internal bool IsOpen => Visible;
 
@@ -44,9 +47,7 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
         _onRestart = onRestart;
         _onReturnMenu = onReturnMenu;
 
-        GameText.LocaleChanged -= RefreshLocalizedTexts;
-        GameText.LocaleChanged += RefreshLocalizedTexts;
-        if (!_built)
+        if (_shell is null)
         {
             BuildUi();
         }
@@ -65,13 +66,13 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
     public Task OpenAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!_built)
+        if (_shell is null)
         {
             BuildUi();
         }
 
         RefreshLocalizedTexts();
-        _ = GodotUiMotion.AnimatePopup(_card);
+        _shell?.OnOpen();
         return Task.CompletedTask;
     }
 
@@ -79,6 +80,7 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
     public Task CloseAsync(CancellationToken cancellationToken = default)
     {
         CancelConfirmDialog();
+        _shell?.OnClose();
         return Task.CompletedTask;
     }
 
@@ -104,63 +106,50 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
     public override void _ExitTree()
     {
         CancelConfirmDialog();
-        GameText.LocaleChanged -= RefreshLocalizedTexts;
         base._ExitTree();
     }
 
     private void BuildUi()
     {
-        _built = true;
-        Name = "PauseMenuModal";
-        MouseFilter = MouseFilterEnum.Ignore;
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _shell = GodotModalShell.Build(
+            this,
+            new GodotModalShellSpec(
+                CardVariation: ThemeVariations.PanelElevated,
+                PreferredSize: new Vector2(400f, 0f),
+                ShowBackdropScrim: false,
+                DismissOnBackdropClick: false,
+                DismissOnCancel: false,
+                AnimateEntrance: true,
+                CaptureAndRestoreFocus: false));
 
-        var center = new CenterContainer { Name = "PauseCenter", MouseFilter = MouseFilterEnum.Ignore };
-        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(center);
+        var root = Ui.VBox(ThemeVariations.VBoxStandard).AddTo(_shell.Card);
+        root.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
-        _card = new PanelContainer
-        {
-            Name = "PauseCard",
-            ThemeTypeVariation = "PanelElevated",
-            CustomMinimumSize = new Vector2(400f, 0f),
-            MouseFilter = MouseFilterEnum.Stop
-        };
-        center.AddChild(_card);
-
-        var root = new VBoxContainer { ThemeTypeVariation = "VBoxStandard", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _card.AddChild(root);
-
-        _titleLabel = new Label
-        {
-            Name = "PauseTitleLabel",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            ThemeTypeVariation = "TitleLabel"
-        };
-        root.AddChild(_titleLabel);
+        _titleLabel = Ui.Label(ThemeVariations.TitleLabel, HorizontalAlignment.Center)
+            .WithName("PauseTitleLabel")
+            .AddTo(root);
         root.AddChild(new HSeparator());
 
-        var buttons = new VBoxContainer { Name = "PauseMainGroup", ThemeTypeVariation = "VBoxCompact", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        root.AddChild(buttons);
+        var buttons = Ui.VBox(ThemeVariations.VBoxCompact).WithName("PauseMainGroup").AddTo(root);
+        buttons.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
-        _resumeButton = AddMenuButton(buttons, "PauseResumeButton", "PrimaryButton", OnResumePressed);
-        _settingsButton = AddMenuButton(buttons, "PauseSettingsButton", "SecondaryButton", () => _onOpenSettings());
+        _resumeButton = AddMenuButton(buttons, "PauseResumeButton", ThemeVariations.PrimaryButton, OnResumePressed);
+        _settingsButton = AddMenuButton(buttons, "PauseSettingsButton", ThemeVariations.SecondaryButton, () => _onOpenSettings());
         buttons.AddChild(new HSeparator());
-        _restartButton = AddMenuButton(buttons, "PauseRestartButton", "SecondaryButton", OnRestartPressed);
-        _returnMenuButton = AddMenuButton(buttons, "PauseReturnMenuButton", "DangerButton", OnReturnMenuPressed);
+        _restartButton = AddMenuButton(buttons, "PauseRestartButton", ThemeVariations.SecondaryButton, OnRestartPressed);
+        _returnMenuButton = AddMenuButton(buttons, "PauseReturnMenuButton", ThemeVariations.DangerButton, OnReturnMenuPressed);
+
+        _shell.Scope.AddRebindableAction(
+            () => GameText.LocaleChanged += RefreshLocalizedTexts,
+            () => GameText.LocaleChanged -= RefreshLocalizedTexts);
     }
 
-    private static Button AddMenuButton(VBoxContainer parent, string name, string variation, Action onPressed)
+    private static Button AddMenuButton(VBoxContainer parent, string name, StringName variation, Action onPressed)
     {
-        var button = new Button
-        {
-            Name = name,
-            ThemeTypeVariation = variation,
-            CustomMinimumSize = new Vector2(0f, 40f),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill
-        };
-        button.Pressed += onPressed;
-        parent.AddChild(button);
+        var button = Ui.Button(variation, onPressed: onPressed, minSize: new Vector2(0f, 40f))
+            .WithName(name)
+            .AddTo(parent);
+        button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         return button;
     }
 
@@ -203,11 +192,11 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
                 MinWidth = 420f,
                 MaxWidth = 520f,
                 ConfirmDebounceMs = 300,
-                PanelThemeTypeVariation = "PanelElevated",
-                TitleThemeTypeVariation = "SectionLabel",
+                PanelThemeTypeVariation = ThemeVariations.PanelElevatedName,
+                TitleThemeTypeVariation = ThemeVariations.SectionLabelName,
                 MessageThemeTypeVariation = string.Empty,
-                DestructiveButtonThemeTypeVariation = "DangerButton",
-                CancelButtonThemeTypeVariation = "SecondaryButton",
+                DestructiveButtonThemeTypeVariation = ThemeVariations.DangerButtonName,
+                CancelButtonThemeTypeVariation = ThemeVariations.SecondaryButtonName,
                 AudioCuePlayer = _audio,
                 OpenCueId = GameAudioService.UiClick,
                 ConfirmCueId = GameAudioService.UiClick,
@@ -257,7 +246,7 @@ internal sealed partial class PauseMenuModal : Control, IUiActionTarget, IGodotU
 
     private void RefreshLocalizedTexts()
     {
-        if (!_built)
+        if (_shell is null)
         {
             return;
         }

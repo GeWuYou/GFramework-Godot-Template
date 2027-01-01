@@ -141,6 +141,30 @@ internal static class GameSmoke
             throw new InvalidOperationException("SettingsModal failed to open.");
         }
 
+        var borderErrors = UiBorderAuditProbe.Inspect(root.SettingsModal)
+            .Where(static i => string.Equals(i.Severity, "error", StringComparison.Ordinal))
+            .ToArray();
+        if (borderErrors.Length > 0)
+        {
+            throw new InvalidOperationException($"UiBorderAuditProbe failed on SettingsModal: {borderErrors[0].Message}");
+        }
+
+        var modalErrors = ModalTightnessAudit.Inspect(root.SettingsModal.CardForTest, root.GetViewport())
+            .Where(static i => string.Equals(i.Severity, "error", StringComparison.Ordinal))
+            .ToArray();
+        if (modalErrors.Length > 0)
+        {
+            throw new InvalidOperationException($"ModalTightnessAudit failed on SettingsModal: {modalErrors[0].Message}");
+        }
+
+        var formErrors = FormWidthAudit.Inspect(root.SettingsModal.CardForTest)
+            .Where(static i => string.Equals(i.Severity, "error", StringComparison.Ordinal))
+            .ToArray();
+        if (formErrors.Length > 0)
+        {
+            throw new InvalidOperationException($"FormWidthAudit failed on SettingsModal: {formErrors[0].Message}");
+        }
+
         await root.CloseSettingsModalAsync(revertDraft: true).ConfigureAwait(true);
         await WaitFramesAsync(root, 2).ConfigureAwait(true);
         if (root.SettingsModal.IsOpen)
