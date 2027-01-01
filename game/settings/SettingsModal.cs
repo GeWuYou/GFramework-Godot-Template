@@ -72,7 +72,11 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
 
     internal void SetNextCloseRevertDraft(bool revertDraft) => _modal?.SetNextCloseRevertDraft(revertDraft);
 
-    internal void SelectTab(int index) => _modal?.SelectTab(index);
+    internal void SelectTab(int index)
+    {
+        ResetAllSectionTransients();
+        _modal?.SelectTab(index);
+    }
 
     /// <inheritdoc />
     public Control? GetInitialFocusControl() => _modal?.GetInitialFocusControl();
@@ -82,8 +86,11 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
         _modal?.OpenAsync(cancellationToken) ?? Task.CompletedTask;
 
     /// <inheritdoc />
-    public Task CloseAsync(CancellationToken cancellationToken = default) =>
-        _modal?.CloseAsync(cancellationToken) ?? Task.CompletedTask;
+    public Task CloseAsync(CancellationToken cancellationToken = default)
+    {
+        ResetAllSectionTransients();
+        return _modal?.CloseAsync(cancellationToken) ?? Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public Task<bool> HandleActionAsync(UiInputAction action, CancellationToken cancellationToken = default) =>
@@ -107,13 +114,21 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
         _modal = new GodotSettingsModal(CreateSpec(), CreateTexts())
         {
             Name = "SettingsModalHost",
-            ResetAllOverrideAsync = ct => _settings.ResetAllToDefaultsAsync(ct)
+            ResetAllOverrideAsync = ct =>
+            {
+                ResetAllSectionTransients();
+                return _settings.ResetAllToDefaultsAsync(ct);
+            }
         };
         _modal.ConfigureDraft(
             _draftController,
             _settings.CaptureDraft,
             static () => new SettingsDraftSnapshot(),
-            (snapshot, ct) => _settings.ApplyDraftAsync(snapshot, ct),
+            (snapshot, ct) =>
+            {
+                ResetAllSectionTransients();
+                return _settings.ApplyDraftAsync(snapshot, ct);
+            },
             RevertLivePreviewAsync);
         foreach (var section in _sections)
         {
@@ -228,6 +243,14 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
 
     private void SetSyncing(bool value) => _syncing = value;
 
+    private void ResetAllSectionTransients()
+    {
+        for (var i = 0; i < _sections.Count; i++)
+        {
+            _sections[i].ResetTransientState();
+        }
+    }
+
     private void RefreshLocalizedTexts() => _modal?.RefreshLocalizedTexts();
 
     private sealed class TemplateSectionAdapter(
@@ -251,7 +274,18 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
         }
 
         public void RefreshLocalizedTexts() => inner.RefreshLocalizedTexts();
-        public bool HandleCancelInput() => inner.HandleCancelInput();
+
+        public bool HandleCancelInput()
+        {
+            if (inner.HandleCancelInput())
+            {
+                return true;
+            }
+
+            inner.ResetTransientState();
+            return false;
+        }
+
         public SettingsDraftSnapshot ResetSectionToDefaults(SettingsDraftSnapshot currentDraft, SettingsDraftSnapshot defaultDraft) => defaultDraft;
     }
 }
