@@ -24,6 +24,8 @@ public partial class GameplayScreen : Control
 
     private readonly List<string> _recentEvents = [];
     private readonly Func<GameRunCheckpoint> _checkpointSnapshotProvider;
+    private readonly UiDirtyGroup _hudDirty = new();
+    private UiDirtySlot<(int Turn, int Score, int Lives)> _statsSlot;
     private GameSession? _session;
     private GameAudioService? _audio;
     private IPauseStackManager? _pauseManager;
@@ -179,7 +181,11 @@ public partial class GameplayScreen : Control
             }
         }
 
-        _statsLabel.Text = GameText.Fmt(LocalizationKeys.L10n.CommonGameplayStats, _session.Turn, _session.Score, _session.Lives);
+        if (_statsSlot.Update((_session.Turn, _session.Score, _session.Lives)))
+        {
+            _statsLabel.Text = GameText.Fmt(LocalizationKeys.L10n.CommonGameplayStats, _session.Turn, _session.Score, _session.Lives);
+        }
+
         _eventsLabel.Text = _recentEvents.Count == 0 ? "-" : string.Join('\n', _recentEvents);
     }
 
@@ -216,54 +222,31 @@ public partial class GameplayScreen : Control
         backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(backdrop);
 
-        var center = new CenterContainer { Name = "GameplayCenter" };
-        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(center);
+        _statsSlot = _hudDirty.CreateSlot<(int, int, int)>();
+        var center = Ui.Center(fullRect: true).WithName("GameplayCenter").AddTo(this);
 
-        var card = new PanelContainer
-        {
-            Name = "GameplayCard",
-            ThemeTypeVariation = "PanelElevated",
-            CustomMinimumSize = new Vector2(640f, 0f)
-        };
-        center.AddChild(card);
+        var card = Ui.Panel(ThemeVariations.PanelElevated).WithName("GameplayCard").AddTo(center);
+        card.CustomMinimumSize = new Vector2(640f, 0f);
 
-        var column = new VBoxContainer { ThemeTypeVariation = "VBoxSpacious", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        card.AddChild(column);
+        var column = Ui.VBox(ThemeVariations.VBoxSpacious).AddTo(card);
+        column.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
-        _headingLabel = new Label
-        {
-            Name = "GameplayHeading",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            ThemeTypeVariation = "TitleLabel"
-        };
-        column.AddChild(_headingLabel);
+        _headingLabel = Ui.Label(ThemeVariations.TitleLabel, HorizontalAlignment.Center)
+            .WithName("GameplayHeading")
+            .AddTo(column);
 
-        _statsLabel = new Label
-        {
-            Name = "GameplayStatsLabel",
-            HorizontalAlignment = HorizontalAlignment.Center,
-            ThemeTypeVariation = "SectionLabel"
-        };
-        column.AddChild(_statsLabel);
+        _statsLabel = Ui.Label(ThemeVariations.SectionLabel, HorizontalAlignment.Center)
+            .WithName("GameplayStatsLabel")
+            .AddTo(column);
         column.AddChild(new HSeparator());
 
-        var eventsPanel = new PanelContainer
-        {
-            Name = "RecentEventsPanel",
-            ThemeTypeVariation = "PanelRecessed",
-            SizeFlagsHorizontal = SizeFlags.ExpandFill
-        };
-        column.AddChild(eventsPanel);
+        var eventsPanel = Ui.Panel(ThemeVariations.PanelRecessed).WithName("RecentEventsPanel").AddTo(column);
+        eventsPanel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
-        _eventsLabel = new Label
-        {
-            Name = "RecentEventsLabel",
-            ThemeTypeVariation = "MutedLabel",
-            CustomMinimumSize = new Vector2(0f, 160f),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        };
-        eventsPanel.AddChild(_eventsLabel);
+        _eventsLabel = Ui.WrappedLabel(ThemeVariations.MutedLabel)
+            .WithName("RecentEventsLabel")
+            .AddTo(eventsPanel);
+        _eventsLabel.CustomMinimumSize = new Vector2(0f, 160f);
         column.AddChild(new HSeparator());
 
         BuildActionsRow(column);
@@ -272,22 +255,20 @@ public partial class GameplayScreen : Control
 
     private void BuildActionsRow(VBoxContainer parent)
     {
-        var primaryRow = new HBoxContainer { ThemeTypeVariation = "HBoxStandard", Alignment = BoxContainer.AlignmentMode.Center };
-        parent.AddChild(primaryRow);
+        var primaryRow = Ui.HBox(ThemeVariations.HBoxStandard, alignment: BoxContainer.AlignmentMode.Center).AddTo(parent);
 
-        _advanceTurnButton = CreateActionButton("AdvanceTurnButton", "PrimaryButton", OnAdvanceTurnPressed);
-        _saveCheckpointButton = CreateActionButton("SaveCheckpointButton", "SecondaryButton", OnSaveCheckpointPressed);
-        _infoButton = CreateActionButton("GameplayInfoButton", "CompactSecondaryButton", OnInfoPressed);
+        _advanceTurnButton = CreateActionButton("AdvanceTurnButton", ThemeVariations.PrimaryButton, OnAdvanceTurnPressed);
+        _saveCheckpointButton = CreateActionButton("SaveCheckpointButton", ThemeVariations.SecondaryButton, OnSaveCheckpointPressed);
+        _infoButton = CreateActionButton("GameplayInfoButton", ThemeVariations.CompactSecondaryButton, OnInfoPressed);
 
         primaryRow.AddChild(_advanceTurnButton);
         primaryRow.AddChild(_saveCheckpointButton);
         primaryRow.AddChild(_infoButton);
 
-        var navRow = new HBoxContainer { ThemeTypeVariation = "HBoxStandard", Alignment = BoxContainer.AlignmentMode.Center };
-        parent.AddChild(navRow);
+        var navRow = Ui.HBox(ThemeVariations.HBoxStandard, alignment: BoxContainer.AlignmentMode.Center).AddTo(parent);
 
-        _settingsButton = CreateActionButton("SettingsButton", "SecondaryButton", () => _onOpenSettings?.Invoke());
-        _returnMenuButton = CreateActionButton("ReturnMenuButton", "SecondaryButton", () => _onReturnMenu?.Invoke());
+        _settingsButton = CreateActionButton("SettingsButton", ThemeVariations.SecondaryButton, () => _onOpenSettings?.Invoke());
+        _returnMenuButton = CreateActionButton("ReturnMenuButton", ThemeVariations.SecondaryButton, () => _onReturnMenu?.Invoke());
 
         navRow.AddChild(_settingsButton);
         navRow.AddChild(_returnMenuButton);
@@ -305,30 +286,17 @@ public partial class GameplayScreen : Control
         _infoPopover = new GodotAnchoredPopover
         {
             Name = "GameplayInfoPopover",
-            ThemeTypeVariation = "PanelElevated"
+            ThemeTypeVariation = ThemeVariations.PanelElevated
         };
-        _infoPopoverLabel = new Label
-        {
-            Name = "GameplayInfoPopoverLabel",
-            ThemeTypeVariation = "MutedLabel",
-            CustomMinimumSize = new Vector2(320f, 0f),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        };
-        _infoPopover.AddChild(_infoPopoverLabel);
+        _infoPopoverLabel = Ui.WrappedLabel(ThemeVariations.MutedLabel)
+            .WithName("GameplayInfoPopoverLabel")
+            .AddTo(_infoPopover);
+        _infoPopoverLabel.CustomMinimumSize = new Vector2(320f, 0f);
         AddChild(_infoPopover);
     }
 
-    private static Button CreateActionButton(string name, string variation, Action onPressed)
-    {
-        var button = new Button
-        {
-            Name = name,
-            ThemeTypeVariation = variation,
-            CustomMinimumSize = new Vector2(150f, 42f)
-        };
-        button.Pressed += onPressed;
-        return button;
-    }
+    private static Button CreateActionButton(string name, StringName variation, Action onPressed) =>
+        Ui.Button(variation, onPressed: onPressed, minSize: new Vector2(150f, 42f)).WithName(name);
 
     private void SyncPauseControls()
     {
@@ -470,7 +438,8 @@ public partial class GameplayScreen : Control
         _infoPopoverLabel.Text = GameText.Tr(LocalizationKeys.L10n.CommonGameplayInfoBody);
         _settingsButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnSettings);
         _returnMenuButton.Text = GameText.Tr(LocalizationKeys.L10n.CommonBtnBackMenu);
-        if (_session is not null)
+        _hudDirty.InvalidateAll();
+        if (_session is not null && _statsSlot.Update((_session.Turn, _session.Score, _session.Lives)))
         {
             _statsLabel.Text = GameText.Fmt(LocalizationKeys.L10n.CommonGameplayStats, _session.Turn, _session.Score, _session.Lives);
         }

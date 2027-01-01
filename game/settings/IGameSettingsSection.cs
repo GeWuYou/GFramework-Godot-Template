@@ -1,3 +1,4 @@
+using GFramework.Godot.Generated;
 using GFramework.Godot.UI.Settings;
 using Godot;
 
@@ -68,7 +69,7 @@ internal interface ITemplateSettingsSection
 internal static class SettingsSectionUiHelpers
 {
     internal static VBoxContainer CreatePageColumn() =>
-        new() { ThemeTypeVariation = "VBoxStandard", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        new() { ThemeTypeVariation = ThemeVariations.VBoxStandard, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 
     internal static void SetRowTextAndTooltip(HBoxContainer row, Label label, Control control, string text, string? tooltip = null)
     {

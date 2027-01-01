@@ -205,7 +205,7 @@ public partial class MainMenu : Control
         _leftRailMargin = new MarginContainer
         {
             Name = "LeftRailMargin",
-            ThemeTypeVariation = "LeftRailMargin",
+            ThemeTypeVariation = ThemeVariations.LeftRailMargin,
             MouseFilter = MouseFilterEnum.Ignore
         };
         _leftRailMargin.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
@@ -218,7 +218,7 @@ public partial class MainMenu : Control
         _railColumn = new VBoxContainer
         {
             Name = "MenuRailColumn",
-            ThemeTypeVariation = "MenuRailColumn",
+            ThemeTypeVariation = ThemeVariations.MenuRailColumn,
             CustomMinimumSize = new Vector2(340f, 0f),
             Alignment = BoxContainer.AlignmentMode.Center
         };
@@ -239,7 +239,7 @@ public partial class MainMenu : Control
         _titleLabel = new Label
         {
             Name = "Title",
-            ThemeTypeVariation = "HeroTitleLabel",
+            ThemeTypeVariation = ThemeVariations.HeroTitleLabel,
             HorizontalAlignment = HorizontalAlignment.Left
         };
         parent.AddChild(_titleLabel);
@@ -250,7 +250,7 @@ public partial class MainMenu : Control
         _subtitleLabel = new Label
         {
             Name = "Subtitle",
-            ThemeTypeVariation = "MutedLabel",
+            ThemeTypeVariation = ThemeVariations.MutedLabel,
             HorizontalAlignment = HorizontalAlignment.Left,
             Visible = false
         };
@@ -263,7 +263,7 @@ public partial class MainMenu : Control
         {
             Name = "VersionLabel",
             Text = GameVersion.Display,
-            ThemeTypeVariation = "MutedLabel",
+            ThemeTypeVariation = ThemeVariations.MutedLabel,
             HorizontalAlignment = HorizontalAlignment.Right,
             MouseFilter = MouseFilterEnum.Ignore
         };
@@ -364,8 +364,8 @@ public partial class MainMenu : Control
         }
 
         var compact = Size.Y > 1f && Size.Y <= 780f;
-        _leftRailMargin.ThemeTypeVariation = compact ? "LeftRailMarginCompact" : "LeftRailMargin";
-        _railColumn.ThemeTypeVariation = compact ? "MenuRailColumnCompact" : "MenuRailColumn";
+        _leftRailMargin.ThemeTypeVariation = compact ? ThemeVariations.LeftRailMarginCompact : ThemeVariations.LeftRailMargin;
+        _railColumn.ThemeTypeVariation = compact ? ThemeVariations.MenuRailColumnCompact : ThemeVariations.MenuRailColumn;
         _startButton.ApplyCompactHeight(compact);
         _settingsButton.ApplyCompactHeight(compact);
         _quitButton.ApplyCompactHeight(compact);
