@@ -25,7 +25,7 @@ def _create_fixture(root: Path) -> None:
         "src/TemplateGame.Core/AGENTS.md": "# AGENTS.md — `src/TemplateGame.Core/`\nUse `TemplateGameJsonContext`.\n",
         "src/TemplateGame.Core/GameState.cs": "namespace TemplateGame.Core;\npublic sealed class GameState { public const string Tag = \"template_game\"; }\n",
         "src/TemplateGame.Core/packages.Release.lock.json": "{}\n",
-        "game/TemplateGame.csproj": '<Project><ItemGroup><ProjectReference Include="..\\src\\TemplateGame.Core\\TemplateGame.Core.csproj" /><AdditionalFiles Include="presentation\\template_theme.tres" /></ItemGroup></Project>\n',
+        "game/TemplateGame.csproj": '<Project><PropertyGroup><GFrameworkPrimaryThemeFile>presentation/template_theme.tres</GFrameworkPrimaryThemeFile></PropertyGroup><ItemGroup><ProjectReference Include="..\\src\\TemplateGame.Core\\TemplateGame.Core.csproj" /><AdditionalFiles Include="presentation\\template_theme.tres" /></ItemGroup></Project>\n',
         "game/presentation/template_theme.tres": "[gd_resource type=\"Theme\" format=3]\n",
         "game/app/main.tscn": '[ext_resource type="Theme" path="res://presentation/template_theme.tres" id="theme"]\n',
         "game/AGENTS.md": "# AGENTS.md — `game/`\nHost project: `game/TemplateGame.csproj`, theme: `game/presentation/template_theme.tres`.\n",
@@ -165,7 +165,9 @@ class RenameProjectTests(unittest.TestCase):
             self.assertIn('export_smoke_marker = "STARFORGE_EXPORT_OPENING_PASS"', game_tools_toml)
             self.assertIn('ui_theme_path = "game/presentation/star_forge_theme.tres"', game_tools_toml)
             self.assertIn('theme_files = ["game/presentation/star_forge_theme.tres"]', game_tools_toml)
-            self.assertIn('presentation\\star_forge_theme.tres', (root / "game/StarForge.csproj").read_text(encoding="utf-8"))
+            game_csproj_text = (root / "game/StarForge.csproj").read_text(encoding="utf-8")
+            self.assertIn('presentation\\star_forge_theme.tres', game_csproj_text)
+            self.assertIn('<GFrameworkPrimaryThemeFile>presentation/star_forge_theme.tres</GFrameworkPrimaryThemeFile>', game_csproj_text)
             self.assertIn('res://presentation/star_forge_theme.tres', (root / "game/app/main.tscn").read_text(encoding="utf-8"))
 
             agents_md = (root / "AGENTS.md").read_text(encoding="utf-8")
@@ -222,7 +224,7 @@ class RenameProjectTests(unittest.TestCase):
             self.assertIn("nova-quest-linux-nuget-v1-", text)
             self.assertIn("~/.cache/nova-quest/tools", text)
             self.assertIn("nova-quest-linux-godot-4.8", text)
-            self.assertIn("gframework_game_tools-2.4.1-py3-none-any.whl", text)
+            self.assertIn("gframework_game_tools-2.5.0-py3-none-any.whl", text)
             self.assertIn("python3 scripts/dev.py check", text)
             # Without --remove-rename-tools, rename tool stays intact.
             self.assertTrue((root / "scripts/rename_project.py").is_file())

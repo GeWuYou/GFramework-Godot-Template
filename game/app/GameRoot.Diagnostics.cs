@@ -2,25 +2,27 @@ using System.IO;
 using GFramework.Core.Abstractions.Diagnostics;
 using GFramework.Godot.Acceptance;
 using GFramework.Godot.Diagnostics;
+using GFramework.Godot.Generated;
 using Godot;
+using Microsoft.Extensions.Logging;
 using TemplateGame.Settings;
 
 namespace TemplateGame.App;
 
 /// <summary>
-///     <see cref="GameRoot" /> 的运行时性能监控、诊断协调器、全局崩溃捕获与脱敏诊断包（ZIP）导出局部类。
+///     <see cref="GameRoot" /> 的一站式诊断运行时（<see cref="GodotDiagnosticsRuntime" />）、性能监控与脱敏诊断包（ZIP）导出局部类。
 /// </summary>
 public partial class GameRoot
 {
     private GodotDiagnosticsRootScope? _diagnosticsRoot;
-    private GodotDiagnosticsCoordinator? _diagnostics;
-    private IDisposable? _crashHandlers;
-    private GodotFailureOverlay? _failureOverlay;
+    private GodotDiagnosticsRuntime? _diagnosticsRuntime;
     private GodotPerformanceMonitorNode? _performanceMonitor;
+
+    private GodotDiagnosticsCoordinator? Diagnostics => _diagnosticsRuntime?.Coordinator;
 
     internal SettingsDiagnosticsExportResult ExportDiagnosticBundleNow()
     {
-        if (_diagnostics is null || _performanceMonitor is null || Settings is null)
+        if (Diagnostics is null || _performanceMonitor is null || Settings is null)
         {
             return new SettingsDiagnosticsExportResult(false, string.Empty, "Diagnostics unavailable.");
         }
@@ -31,7 +33,7 @@ public partial class GameRoot
 
     internal void ExportDiagnosticBundleAsync(Action<SettingsDiagnosticsExportResult> onCompleted)
     {
-        if (_diagnostics is null || _performanceMonitor is null || Settings is null)
+        if (Diagnostics is null || _performanceMonitor is null || Settings is null)
         {
             onCompleted(new SettingsDiagnosticsExportResult(false, string.Empty, "Diagnostics unavailable."));
             return;
@@ -44,18 +46,18 @@ public partial class GameRoot
     protected override void OnHostFailure(Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
-        if (IsSmokeMode || _failureOverlay is null || !IsInstanceValid(_failureOverlay))
+        if (IsSmokeMode || _diagnosticsRuntime?.FailureOverlay is not { } overlay || !IsInstanceValid(overlay))
         {
             base.OnHostFailure(exception);
             return;
         }
 
+        // GodotDiagnosticsRuntime.AttachHostLifecycle 已接管崩溃落盘与延迟弹窗展示，此处仅记录错误并阻止默认强退。
         GD.PushError(exception.ToString());
-        _failureOverlay.ShowFailure(exception, "HostFailure");
     }
 
     private GodotDiagnosticExportResult ExportFailureBundle() =>
-        _diagnostics!.ExportBundleWithWatermark(
+        Diagnostics!.ExportBundleWithWatermark(
             "diag",
             CaptureCoreDiagnosticEntries(),
             _performanceMonitor);
@@ -65,7 +67,7 @@ public partial class GameRoot
         try
         {
             var entries = CaptureCoreDiagnosticEntries();
-            var res = await _diagnostics!.ExportBundleWithWatermarkAsync(
+            var res = await Diagnostics!.ExportBundleWithWatermarkAsync(
                 "diag",
                 entries,
                 _performanceMonitor).ConfigureAwait(true);
@@ -90,69 +92,47 @@ public partial class GameRoot
 
     private void MountDiagnostics()
     {
-        _diagnosticsRoot = Acceptance.CreateDiagnosticsRoot(tempDirectoryPrefix: "template_game_diag_smoke");
-        _diagnostics = _diagnosticsRoot.CreateCoordinator(GameVersion.Display);
-        _crashHandlers = _diagnostics.AttachGlobalCrashHandlers(
-            onUnhandledException: HandleObservedCrash,
-            markUnobservedTaskObserved: !IsSmokeMode);
+        _diagnosticsRoot = RegisterOwnedDisposable(
+            Acceptance.CreateDiagnosticsRoot(tempDirectoryPrefix: "template_game_diag_smoke"));
+        _diagnosticsRuntime = RegisterOwnedDisposable(new GodotDiagnosticsRuntime(
+            new GodotDiagnosticsRuntimeOptions
+            {
+                RootDirectory = _diagnosticsRoot.RootDirectory,
+                AppVersion = GameVersion.Display,
+                SkipEngineLogCollection = _diagnosticsRoot.IsIsolated,
+                AttachGlobalCrashHandlers = true,
+                MarkUnobservedTaskObserved = !IsSmokeMode,
+                MarkCleanShutdownOnDispose = true,
+                MinimumLogLevel =
+#if DEBUG
+                    LogLevel.Debug,
+#else
+                    LogLevel.Information,
+#endif
+                OverlayPanelThemeTypeVariation = ThemeVariations.PanelElevated,
+                QuitHandler = ForceQuit
+            }));
+        _ = RegisterOwnedDisposable(_diagnosticsRuntime.AttachHostLifecycle(Lifecycle));
 
-        _failureOverlay = new GodotFailureOverlay
+        var failureOverlay = new GodotFailureOverlay
         {
             Name = "FailureOverlay",
             Layer = 125,
-            Coordinator = _diagnostics,
-            ExportHandler = ExportFailureBundle,
-            QuitHandler = ForceQuit
+            ExportHandler = ExportFailureBundle
         };
-        AddChild(_failureOverlay);
+        _ = _diagnosticsRuntime.AttachFailureOverlay(this, failureOverlay);
 
         _performanceMonitor = new GodotPerformanceMonitorNode
         {
             Name = "PerformanceMonitorNode",
-            SessionId = _diagnostics.SessionId,
+            SessionId = Diagnostics!.SessionId,
             EmitGodotWarnings = !IsSmokeMode,
             LogDirectoryPath = IsSmokeMode ? null : Path.Combine(_diagnosticsRoot.RootDirectory, "perf_logs")
         };
         AddChild(_performanceMonitor);
     }
 
-    private void HandleObservedCrash(Exception exception, string source)
-    {
-        if (IsSmokeMode || !IsInstanceValid(this))
-        {
-            return;
-        }
-
-        Callable.From(() => ShowFailureOverlay(exception, source)).CallDeferred();
-    }
-
-    private void ShowFailureOverlay(Exception exception, string source)
-    {
-        if (_failureOverlay is not null && IsInstanceValid(_failureOverlay) && !_failureOverlay.IsShowing)
-        {
-            _failureOverlay.ShowFailure(exception, source);
-        }
-    }
-
-    private void ShutdownDiagnostics(bool cleanShutdown)
-    {
-        _crashHandlers?.Dispose();
-        _crashHandlers = null;
-        _performanceMonitor?.FlushLogWriter();
-        if (_diagnostics is not null)
-        {
-            if (cleanShutdown)
-            {
-                _diagnostics.MarkCleanShutdown();
-            }
-
-            _diagnostics.Dispose();
-            _diagnostics = null;
-        }
-
-        _diagnosticsRoot?.Dispose();
-        _diagnosticsRoot = null;
-    }
+    private void FlushDiagnosticsBeforeShutdown() => _performanceMonitor?.FlushLogWriter();
 
     private void SyncDiagnosticsMonitorFromSettings()
     {
@@ -193,6 +173,6 @@ public partial class GameRoot
         var overrideDir = string.IsNullOrWhiteSpace(filePath)
             ? null
             : Path.GetDirectoryName(filePath);
-        _ = _diagnostics?.OpenExportFolder(overrideDir);
+        _ = Diagnostics?.OpenExportFolder(overrideDir);
     }
 }

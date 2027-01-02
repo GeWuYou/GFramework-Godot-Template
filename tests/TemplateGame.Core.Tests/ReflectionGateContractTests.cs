@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using GFramework.Testing.Contracts;
 using NUnit.Framework;
+using TemplateGame.Core.Session;
 
 namespace TemplateGame.Core.Tests;
 
@@ -47,6 +49,44 @@ public sealed class ReflectionGateContractTests
         @"\b(?:Unconditional)?SuppressMessage(?:Attribute)?\s*\([^)]*\b(?:GF_Reflect_001|IL2026|IL3050|IL2060|IL2070|IL2075)\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Singleline,
         RegexTimeout);
+
+    /// <summary>
+    ///     使用 <see cref="ReflectionGateContractAssert" /> 静态扫描纯 C# 核心层源码，守卫零反射、无 <c>dynamic</c>、
+    ///     源生成 JSON 与引擎/DI 命名空间隔离边界。
+    /// </summary>
+    [Test]
+    public void CoreSources_PassReflectionAndLayerBoundaryContracts()
+    {
+        var coreDir = Path.Combine(ResolveRepositoryRoot(), "src", "TemplateGame.Core");
+        ReflectionGateContractAssert.AssertNoViolations(
+            coreDir,
+            ReflectionGateOptions.ForPureDomainLayer(
+                "GFramework.Godot",
+                "Microsoft.Extensions.DependencyInjection"));
+    }
+
+    /// <summary>
+    ///     使用 <see cref="ReflectionGateContractAssert" /> 静态扫描 Godot 宿主层源码，守卫零运行时反射与零反射 JSON。
+    /// </summary>
+    [Test]
+    public void GameSources_PassAotReflectionContracts()
+    {
+        var gameDir = Path.Combine(ResolveRepositoryRoot(), "game");
+        var options = ReflectionGateOptions.ForHostLayer();
+        options.ExcludedDirectoryNames = ["bin", "obj", ".godot", ".git", ".vs", "addons"];
+        ReflectionGateContractAssert.AssertNoViolations(gameDir, options);
+    }
+
+    /// <summary>
+    ///     校验纯 C# 核心程序集编译期未引用任何 Godot 或 DI 容器程序集。
+    /// </summary>
+    [Test]
+    public void CoreAssembly_DoesNotReferenceGodotOrDiAssemblies()
+    {
+        ReflectionGateContractAssert.AssertAssemblyDoesNotReference(
+            typeof(GameSession).Assembly,
+            ["Godot", "GodotSharp", "GFramework.Godot", "Microsoft.Extensions.DependencyInjection"]);
+    }
 
     /// <summary>
     ///     校验根目录 <c>.editorconfig</c> 对 <c>GF_Reflect_001</c> 与核心层 <c>IL*</c> 规则的强制错误配置及豁免白名单。

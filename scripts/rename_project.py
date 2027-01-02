@@ -223,15 +223,15 @@ jobs:
         with:
           dotnet-version: |
             10.0.403
-      - name: Install gframework-game-tools 2.4.1
+      - name: Install gframework-game-tools 2.5.0
         shell: bash
         env:
-          GFT_WHEEL_URL: https://github.com/GeWuYou/GFramework/releases/download/v5.5.2/gframework_game_tools-2.4.1-py3-none-any.whl
-          GFT_WHEEL_SHA256: 78a438f1476f19052a5eb835f4214a65ace1af089efc4cf032f406fee6c5375e
+          GFT_WHEEL_URL: https://github.com/GeWuYou/GFramework/releases/download/v5.6.0/gframework_game_tools-2.5.0-py3-none-any.whl
+          GFT_WHEEL_SHA256: fbe4c79c3b516a51cf46e3a4293bdb5c6b3aa3f0252dabb52b3b120478d1db63
         run: |
           set -euo pipefail
           venv_dir="$RUNNER_TEMP/gft-venv"
-          wheel_path="$RUNNER_TEMP/gframework_game_tools-2.4.1-py3-none-any.whl"
+          wheel_path="$RUNNER_TEMP/gframework_game_tools-2.5.0-py3-none-any.whl"
           python3 -m venv "$venv_dir"
           curl -fsSL "$GFT_WHEEL_URL" -o "$wheel_path"
           echo "${{GFT_WHEEL_SHA256}}  ${{wheel_path}}" | sha256sum -c -

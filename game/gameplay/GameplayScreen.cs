@@ -21,6 +21,8 @@ namespace TemplateGame.Gameplay;
 public partial class GameplayScreen : Control
 {
     private const int MaxVisibleEvents = 8;
+    private static readonly StringName ThemeTokensType = new("ThemeTokens");
+    private static readonly Color FallbackBackdropColor = new(0.05f, 0.065f, 0.095f, 1f);
 
     private readonly List<string> _recentEvents = [];
     private readonly Func<GameRunCheckpoint> _checkpointSnapshotProvider;
@@ -218,7 +220,10 @@ public partial class GameplayScreen : Control
         _built = true;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
-        var backdrop = new ColorRect { Name = "GameplayBackdrop", Color = new Color(0.05f, 0.065f, 0.095f, 1f) };
+        var backdropColor = HasThemeColor(ThemeColors.SurfaceSunken, ThemeTokensType)
+            ? GetThemeColor(ThemeColors.SurfaceSunken, ThemeTokensType)
+            : FallbackBackdropColor;
+        var backdrop = new ColorRect { Name = "GameplayBackdrop", Color = backdropColor };
         backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(backdrop);
 

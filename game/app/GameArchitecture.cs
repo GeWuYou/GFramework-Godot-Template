@@ -8,6 +8,7 @@ using GFramework.Game.Abstractions.Scene;
 using GFramework.Game.Abstractions.UI;
 using GFramework.Game.Data;
 using GFramework.Game.UI;
+using GFramework.Godot.Generated;
 using GFramework.Godot.Host;
 using GFramework.Godot.Localization;
 using GFramework.Godot.Pause;
@@ -147,14 +148,21 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
 
     private void ConfigureUiRootScrims()
     {
+        var activeTheme = host.Theme ?? ThemeDB.GetProjectTheme();
+        var reader = activeTheme is not null ? new GodotThemeTokenReader(activeTheme) : null;
+        var pauseScrim = reader?.GetColor(ThemeColors.OverlayScrimName, new Color(0.02f, 0.03f, 0.05f, 0.72f))
+            ?? new Color(0.02f, 0.03f, 0.05f, 0.72f);
+        var settingsScrim = reader?.GetColor(ThemeColors.OverlayScrimStrongName, new Color(0.02f, 0.03f, 0.05f, 0.78f))
+            ?? new Color(0.02f, 0.03f, 0.05f, 0.78f);
+
         host.HostUiRoot.ConfigureRouteScrim(
             GameApplication.PauseMenuRoute.Key,
-            scrimColor: new Color(0.02f, 0.03f, 0.05f, 0.72f),
+            scrimColor: pauseScrim,
             dismissOnClick: false,
             enabled: true);
         host.HostUiRoot.ConfigureRouteScrim(
             GameApplication.SettingsModalRoute.Key,
-            scrimColor: new Color(0.02f, 0.03f, 0.05f, 0.78f),
+            scrimColor: settingsScrim,
             dismissOnClick: false,
             enabled: true);
     }
