@@ -70,14 +70,14 @@ internal sealed class GameApplication(
 
     internal Task OpenPauseMenuAsync() => ui.ShowAsync(PauseMenuRoute);
 
-    internal Task ClosePauseMenuAsync() => CloseRouteIfOpenAsync(PauseMenuRoute.Key);
+    internal Task ClosePauseMenuAsync() => ui.CloseByRouteKeyAsync(PauseMenuRoute.Key);
 
     internal Task OpenSettingsModalAsync() => ui.ShowAsync(SettingsModalRoute);
 
     internal Task CloseSettingsModalAsync(bool revertDraft = true)
     {
         settingsModal.SetNextCloseRevertDraft(revertDraft);
-        return CloseRouteIfOpenAsync(SettingsModalRoute.Key);
+        return ui.CloseByRouteKeyAsync(SettingsModalRoute.Key);
     }
 
     internal async Task CloseAllOverlaysAsync()
@@ -106,18 +106,6 @@ internal sealed class GameApplication(
         await transitions.StopAsync().ConfigureAwait(true);
         await scenes.ClearAsync().ConfigureAwait(true);
         await ui.ClearAsync().ConfigureAwait(true);
-    }
-
-    private async Task CloseRouteIfOpenAsync(string routeKey)
-    {
-        foreach (var view in ui.Snapshot.Views)
-        {
-            if (string.Equals(view.RouteKey, routeKey, StringComparison.Ordinal))
-            {
-                _ = await ui.CloseAsync(view.Handle).ConfigureAwait(true);
-                return;
-            }
-        }
     }
 
     private async Task RunTransitionAsync(string heading, Func<CancellationToken, Task> switchAction)

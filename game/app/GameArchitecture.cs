@@ -1,6 +1,7 @@
 using GFramework.Core.Abstractions.Architectures;
 using GFramework.Core.Abstractions.Localization;
 using GFramework.Core.Abstractions.Pause;
+using GFramework.Core.Abstractions.Properties;
 using GFramework.Core.Architectures;
 using GFramework.Game.Abstractions.Runtime;
 using GFramework.Game.Abstractions.Scene;
@@ -14,6 +15,7 @@ using GFramework.Godot.Scene;
 using GFramework.Godot.UI;
 using Godot;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using TemplateGame.Core.Content;
 using TemplateGame.Core.Session;
 using TemplateGame.Gameplay;
@@ -26,12 +28,18 @@ namespace TemplateGame.App;
 /// <summary>
 ///     单一组合根：注册 GFramework DI 服务、本地化、暂停处理器、UI 保留路由、场景工厂与带暂停锁的转场协调器（零 Autoload）。
 /// </summary>
-internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher) : Architecture, IAsyncArchitectureHost
+internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher, ILoggerFactory loggerFactory)
+    : Architecture(new ArchitectureConfiguration
+    {
+        LoggerProperties = new LoggerProperties { LoggerFactory = loggerFactory }
+    }), IAsyncArchitectureHost
 {
     private GameApplication? _application;
 
     protected override void ConfigureServices(IServiceCollection services)
     {
+        services.AddSingleton(loggerFactory);
+        services.AddSingleton(typeof(ILogger<>), typeof(Logger<>));
         services.AddSingleton(host);
         services.AddSingleton(host.Audio);
         services.AddSingleton(host.Settings);
@@ -85,12 +93,12 @@ internal sealed class GameArchitecture(GameRoot host, IGameDispatcher dispatcher
             GameApplication.PauseMenuRoute,
             host.PauseMenuModal,
             host.PauseMenuModal.BindRouteContext,
-            ownsControl: false);
+            ownsControl: true);
         routes.RegisterGodotRetained(
             GameApplication.SettingsModalRoute,
             host.SettingsModal,
             host.SettingsModal.BindRouteContext,
-            ownsControl: false);
+            ownsControl: true);
         return routes;
     }
 

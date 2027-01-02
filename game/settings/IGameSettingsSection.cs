@@ -28,42 +28,6 @@ internal sealed class SettingsDiagnosticsActions
 }
 
 /// <summary>
-///     可扩展的系统设置分类页签契约：模板内置标准页签与派生游戏专属页签均通过该接口接入 <see cref="SettingsModal" />，
-///     页签排序复用 <see cref="SettingsSectionOrders" />，行控件构建复用 <see cref="SettingsRowFactory" />。
-/// </summary>
-internal interface ITemplateSettingsSection
-{
-    /// <summary>稳定唯一页签标识符（用于节点命名与自动化测试定位）。</summary>
-    string SectionId { get; }
-
-    /// <summary>页签排列权重（参考 <see cref="SettingsSectionOrders" />）。</summary>
-    int Order { get; }
-
-    /// <summary>解析当前语言下的页签标题文案。</summary>
-    string ResolveTabTitle();
-
-    /// <summary>使用共享 <see cref="SettingsRowFactory" /> 构造本页签的内容控件树并绑定脏态回调。</summary>
-    Control BuildContent(SettingsRowFactory rows, Action markDirty);
-
-    /// <summary>将指定设置草稿同步回本页签控件，不得触发额外脏标记。</summary>
-    void SyncFromDraft(SettingsDraftSnapshot draft);
-
-    /// <summary>将本页签当前编辑状态回写到草稿快照。</summary>
-    SettingsDraftSnapshot WriteToDraft(SettingsDraftSnapshot draft);
-
-    /// <summary>在语言切换或打开弹窗时刷新本页签所有本地化文案。</summary>
-    void RefreshLocalizedTexts();
-
-    /// <summary>优先拦截取消/Esc 请求（例如快捷键页退出监听态）；返回 <see langword="true" /> 表示已消费。</summary>
-    bool HandleCancelInput() => false;
-
-    /// <summary>当切换到其他页签或弹窗收起时清理瞬态交互状态。</summary>
-    void ResetTransientState()
-    {
-    }
-}
-
-/// <summary>
 ///     针对 <see cref="SettingsRowFactory" /> 的轻量动态本地化与页面容器辅助方法。
 /// </summary>
 internal static class SettingsSectionUiHelpers

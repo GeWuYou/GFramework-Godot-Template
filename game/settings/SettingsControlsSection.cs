@@ -1,5 +1,6 @@
 using GFramework.Game.Abstractions.Input;
 using GFramework.Game.Input;
+using GFramework.Game.Setting;
 using GFramework.Godot.Audio;
 using GFramework.Godot.Generated;
 using GFramework.Godot.UI.Settings;
@@ -15,11 +16,11 @@ namespace TemplateGame.Settings;
 /// </summary>
 internal sealed class SettingsControlsSection(
     GameSettingsService settings,
-    GameAudioService audio) : ITemplateSettingsSection
+    GameAudioService audio) : IGameSettingsSection<SettingsDraftSnapshot>
 {
     private readonly List<GodotRebindRow> _rebindRows = [];
+    private SettingsDraftController<SettingsDraftSnapshot>? _draft;
     private InputBindingDraft _bindingDraft = null!;
-    private Action _markDirty = static () => { };
     private string _builtLocale = string.Empty;
     private bool _syncing;
 
@@ -30,12 +31,12 @@ internal sealed class SettingsControlsSection(
 
     public string SectionId => "controls";
     public int Order => SettingsSectionOrders.Controls;
-    public string ResolveTabTitle() => GameText.Tr(LocalizationKeys.L10n.SettingsTabControls);
+    public string Title => GameText.Tr(LocalizationKeys.L10n.SettingsTabControls);
     internal bool IsListening => _rebindRows.Exists(static row => row.IsListening);
 
-    public Control BuildContent(SettingsRowFactory rows, Action markDirty)
+    public Control BuildContent(SettingsRowFactory rows, SettingsDraftController<SettingsDraftSnapshot> draft)
     {
-        _markDirty = markDirty;
+        _draft = draft;
         _bindingDraft = settings.CreateInputBindingDraft(settings.InputBindings.Overrides);
 
         var page = SettingsSectionUiHelpers.CreatePageColumn();
@@ -91,7 +92,13 @@ internal sealed class SettingsControlsSection(
         }
     }
 
-    public SettingsDraftSnapshot WriteToDraft(SettingsDraftSnapshot draft) => draft with
+    public SettingsDraftSnapshot ResetSectionToDefaults(SettingsDraftSnapshot currentDraft, SettingsDraftSnapshot defaultDraft) =>
+        currentDraft with
+        {
+            KeybindOverrides = new Dictionary<string, InputBindingDescriptor>(defaultDraft.KeybindOverrides, StringComparer.Ordinal)
+        };
+
+    private SettingsDraftSnapshot WriteToDraft(SettingsDraftSnapshot draft) => draft with
     {
         KeybindOverrides = new Dictionary<string, InputBindingDescriptor>(_bindingDraft.ExportOverrides(), StringComparer.Ordinal)
     };
@@ -168,7 +175,7 @@ internal sealed class SettingsControlsSection(
             return;
         }
 
-        _markDirty();
+        NotifyDirty();
         audio.Play(UiCue.Click);
         if (result.SwappedActionName is not null && result.NewBinding is { } newBinding)
         {
@@ -216,7 +223,7 @@ internal sealed class SettingsControlsSection(
 
         if (_bindingDraft.HasPendingChanges)
         {
-            _markDirty();
+            NotifyDirty();
             RefreshAllRows();
         }
     }
@@ -225,10 +232,18 @@ internal sealed class SettingsControlsSection(
     {
         _ = HandleCancelInput();
         _bindingDraft.ResetAll();
-        _markDirty();
+        NotifyDirty();
         audio.Play(UiCue.Click);
         ShowNotice(GameText.Tr(LocalizationKeys.L10n.SettingsControlsResetDone));
         RefreshAllRows();
+    }
+
+    private void NotifyDirty()
+    {
+        if (!_syncing && _draft is { HasActiveDraft: true })
+        {
+            _ = _draft.Update(WriteToDraft);
+        }
     }
 
     private void RefreshAllRows()

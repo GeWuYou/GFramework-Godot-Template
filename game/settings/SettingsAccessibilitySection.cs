@@ -1,3 +1,4 @@
+using GFramework.Game.Setting;
 using GFramework.Godot.Generated;
 using GFramework.Godot.UI.Settings;
 using Godot;
@@ -8,9 +9,9 @@ namespace TemplateGame.Settings;
 /// <summary>
 ///     无障碍与舒适度设置页签：减少动态、减弱闪烁、震屏强度、高对比度、飘字开关、打字机显影与失焦自动暂停。
 /// </summary>
-internal sealed class SettingsAccessibilitySection : ITemplateSettingsSection
+internal sealed class SettingsAccessibilitySection : IGameSettingsSection<SettingsDraftSnapshot>
 {
-    private Action _markDirty = static () => { };
+    private SettingsDraftController<SettingsDraftSnapshot>? _draft;
     private bool _syncing;
 
     private Label _visualHeader = null!;
@@ -41,11 +42,11 @@ internal sealed class SettingsAccessibilitySection : ITemplateSettingsSection
 
     public string SectionId => "accessibility";
     public int Order => SettingsSectionOrders.Accessibility;
-    public string ResolveTabTitle() => GameText.Tr(LocalizationKeys.L10n.SettingsTabAccessibility);
+    public string Title => GameText.Tr(LocalizationKeys.L10n.SettingsTabAccessibility);
 
-    public Control BuildContent(SettingsRowFactory rows, Action markDirty)
+    public Control BuildContent(SettingsRowFactory rows, SettingsDraftController<SettingsDraftSnapshot> draft)
     {
-        _markDirty = markDirty;
+        _draft = draft;
         var box = SettingsSectionUiHelpers.CreatePageColumn();
 
         _visualHeader = rows.CreateSectionHeader(string.Empty);
@@ -101,7 +102,21 @@ internal sealed class SettingsAccessibilitySection : ITemplateSettingsSection
         }
     }
 
-    public SettingsDraftSnapshot WriteToDraft(SettingsDraftSnapshot draft) => draft with
+    public bool HandleCancelInput() => false;
+
+    public SettingsDraftSnapshot ResetSectionToDefaults(SettingsDraftSnapshot currentDraft, SettingsDraftSnapshot defaultDraft) =>
+        currentDraft with
+        {
+            ReducedMotion = defaultDraft.ReducedMotion,
+            ReducedFlash = defaultDraft.ReducedFlash,
+            ScreenShakeScale = defaultDraft.ScreenShakeScale,
+            HighContrast = defaultDraft.HighContrast,
+            ShowDamageNumbers = defaultDraft.ShowDamageNumbers,
+            EnableTypewriterText = defaultDraft.EnableTypewriterText,
+            AutoPauseOnFocusLoss = defaultDraft.AutoPauseOnFocusLoss
+        };
+
+    private SettingsDraftSnapshot WriteToDraft(SettingsDraftSnapshot draft) => draft with
     {
         ReducedMotion = _reducedMotionToggle.ButtonPressed,
         ReducedFlash = _reducedFlashToggle.ButtonPressed,
@@ -148,9 +163,9 @@ internal sealed class SettingsAccessibilitySection : ITemplateSettingsSection
 
     private void NotifyDirty()
     {
-        if (!_syncing)
+        if (!_syncing && _draft is { HasActiveDraft: true })
         {
-            _markDirty();
+            _ = _draft.Update(WriteToDraft);
         }
     }
 }

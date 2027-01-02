@@ -1,3 +1,4 @@
+using GFramework.Game.Setting;
 using GFramework.Godot.Generated;
 using GFramework.Godot.UI.Settings;
 using Godot;
@@ -11,9 +12,9 @@ namespace TemplateGame.Settings;
 /// </summary>
 internal sealed class SettingsAudioSection(
     Action<bool, float, float, float, float, float> onPreviewAudio,
-    Action<AudioPreviewChannel> onAuditionChannel) : ITemplateSettingsSection
+    Action<AudioPreviewChannel> onAuditionChannel) : IGameSettingsSection<SettingsDraftSnapshot>
 {
-    private Action _markDirty = static () => { };
+    private SettingsDraftController<SettingsDraftSnapshot>? _draft;
     private bool _syncing;
 
     private HBoxContainer _masterMuteRow = null!;
@@ -45,11 +46,11 @@ internal sealed class SettingsAudioSection(
 
     public string SectionId => "audio";
     public int Order => SettingsSectionOrders.Audio;
-    public string ResolveTabTitle() => GameText.Tr(LocalizationKeys.L10n.SettingsTabAudio);
+    public string Title => GameText.Tr(LocalizationKeys.L10n.SettingsTabAudio);
 
-    public Control BuildContent(SettingsRowFactory rows, Action markDirty)
+    public Control BuildContent(SettingsRowFactory rows, SettingsDraftController<SettingsDraftSnapshot> draft)
     {
-        _markDirty = markDirty;
+        _draft = draft;
         var box = SettingsSectionUiHelpers.CreatePageColumn();
 
         (_masterMuteRow, _masterMuteLabel, _masterMuteToggle) = rows.CreateToggleRow(string.Empty, initialValue: false, _ => OnAudioControlChanged());
@@ -68,13 +69,7 @@ internal sealed class SettingsAudioSection(
         _uiSlider.DragEnded += _ => TriggerAudition(AudioPreviewChannel.Ui);
 
         box.AddChild(new HSeparator());
-        (_muteUnfocusedRow, _muteUnfocusedLabel, _muteUnfocusedToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
-        {
-            if (!_syncing)
-            {
-                _markDirty();
-            }
-        });
+        (_muteUnfocusedRow, _muteUnfocusedLabel, _muteUnfocusedToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ => NotifyDirty());
         _muteUnfocusedToggle.Name = "MuteUnfocusedToggle";
         box.AddChild(_muteUnfocusedRow);
         return box;
@@ -99,7 +94,21 @@ internal sealed class SettingsAudioSection(
         }
     }
 
-    public SettingsDraftSnapshot WriteToDraft(SettingsDraftSnapshot draft) => draft with
+    public bool HandleCancelInput() => false;
+
+    public SettingsDraftSnapshot ResetSectionToDefaults(SettingsDraftSnapshot currentDraft, SettingsDraftSnapshot defaultDraft) =>
+        currentDraft with
+        {
+            MasterMuted = defaultDraft.MasterMuted,
+            MasterVolume = defaultDraft.MasterVolume,
+            BgmVolume = defaultDraft.BgmVolume,
+            AmbientVolume = defaultDraft.AmbientVolume,
+            SfxVolume = defaultDraft.SfxVolume,
+            UiVolume = defaultDraft.UiVolume,
+            MuteWhenUnfocused = defaultDraft.MuteWhenUnfocused
+        };
+
+    private SettingsDraftSnapshot WriteToDraft(SettingsDraftSnapshot draft) => draft with
     {
         MasterMuted = _masterMuteToggle.ButtonPressed,
         MasterVolume = ReadLinear(_masterSlider),
@@ -160,7 +169,15 @@ internal sealed class SettingsAudioSection(
             ReadLinear(_ambientSlider),
             ReadLinear(_sfxSlider),
             ReadLinear(_uiSlider));
-        _markDirty();
+        NotifyDirty();
+    }
+
+    private void NotifyDirty()
+    {
+        if (!_syncing && _draft is { HasActiveDraft: true })
+        {
+            _ = _draft.Update(WriteToDraft);
+        }
     }
 
     private void TriggerAudition(AudioPreviewChannel channel)

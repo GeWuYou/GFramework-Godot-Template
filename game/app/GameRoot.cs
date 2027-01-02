@@ -1,6 +1,5 @@
 #if DEBUG
 using System.Globalization;
-using System.Text;
 using GFramework.Gameplay.Common.Commands;
 #endif
 using GFramework.Core.Abstractions.Serializer;
@@ -10,8 +9,10 @@ using GFramework.Godot.Acceptance;
 using GFramework.Godot.Generated;
 using GFramework.Godot.Host;
 using GFramework.Godot.Input;
+using GFramework.Godot.Logging;
 using GFramework.Godot.UI;
 using Godot;
+using Microsoft.Extensions.Logging;
 using TemplateGame.Acceptance;
 using TemplateGame.Audio;
 using TemplateGame.Menu;
@@ -28,6 +29,7 @@ public partial class GameRoot : GodotGameHost
 {
     private GameArchitecture? _architecture;
     private GameApplication? _application;
+    private ILoggerFactory? _loggerFactory;
     private GodotFpsOverlay? _fpsOverlay;
 #if DEBUG
     private GodotDebugConsoleOverlay? _debugConsole;
@@ -145,7 +147,8 @@ public partial class GameRoot : GodotGameHost
         Settings.SettingsChanged += SyncRuntimeFromSettings;
         SyncRuntimeFromSettings();
 
-        _architecture = new GameArchitecture(this, dispatcher);
+        _loggerFactory = CreateLoggerFactory();
+        _architecture = new GameArchitecture(this, dispatcher, _loggerFactory);
         await _architecture.InitializeAsync().ConfigureAwait(true);
     }
 
@@ -227,17 +230,24 @@ public partial class GameRoot : GodotGameHost
         }
         finally
         {
+            if (SettingsModal is not null)
+            {
+                SettingsModal.Opened -= SyncMainMenuBackdropSuspension;
+                SettingsModal.Closed -= SyncMainMenuBackdropSuspension;
+            }
+
             if (_architecture is not null)
             {
                 await _architecture.DestroyAsync().ConfigureAwait(true);
             }
 
-            ReleaseRetainedModal(SettingsModal);
-            ReleaseRetainedModal(PauseMenuModal);
             ShutdownDiagnostics(cleanShutdown: !Lifecycle.HasFailed);
             (Documents as IDisposable)?.Dispose();
             Audio?.Shutdown();
             ReleaseOwnedNode(Audio);
+            _loggerFactory?.Dispose();
+            _loggerFactory = null;
+            GodotLog.Shutdown();
         }
     }
 
@@ -296,12 +306,6 @@ public partial class GameRoot : GodotGameHost
     {
         var registry = new SlashCommandRegistry();
         registry.Register(new SlashCommandDefinition(
-            "help",
-            "/help",
-            "List available debug commands.",
-            _ => FormatHelp(registry),
-            maxArguments: 0));
-        registry.Register(new SlashCommandDefinition(
             "turn",
             "/turn [delta]",
             "Advance the active session by delta turns (default 1).",
@@ -329,23 +333,18 @@ public partial class GameRoot : GodotGameHost
             CultureInfo.InvariantCulture,
             $"Turn={_application.Session.Turn}, Score={_application.Session.Score} (+{gained})"));
     }
-
-    private static SlashCommandResult FormatHelp(SlashCommandRegistry registry)
-    {
-        var sb = new StringBuilder();
-        foreach (var def in registry.Definitions)
-        {
-            if (sb.Length > 0)
-            {
-                sb.AppendLine();
-            }
-
-            sb.Append(def.Usage).Append(" - ").Append(def.Description);
-        }
-
-        return SlashCommandResult.Ok(sb.ToString());
-    }
 #endif
+
+    private static ILoggerFactory CreateLoggerFactory() =>
+        LoggerFactory.Create(static builder =>
+        {
+#if DEBUG
+            builder.SetMinimumLevel(LogLevel.Debug);
+#else
+            builder.SetMinimumLevel(LogLevel.Information);
+#endif
+            builder.AddProvider(GodotLog.Provider);
+        });
 
     private void SyncMainMenuBackdropSuspension()
     {
@@ -396,20 +395,6 @@ public partial class GameRoot : GodotGameHost
         catch (Exception ex)
         {
             GD.PushError($"[GameRoot] UI operation failed: {ex}");
-        }
-    }
-
-    private static void ReleaseRetainedModal(Control? modal)
-    {
-        if (modal is null || !GodotObject.IsInstanceValid(modal))
-        {
-            return;
-        }
-
-        modal.GetParent()?.RemoveChild(modal);
-        if (!modal.IsQueuedForDeletion())
-        {
-            modal.Free();
         }
     }
 
