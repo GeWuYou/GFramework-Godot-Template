@@ -7,12 +7,12 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "game_tools.toml"
-WHEEL_VERSION = "2.4.1"
+WHEEL_VERSION = "2.5.0"
 WHEEL_URL = (
     "https://github.com/GeWuYou/GFramework/releases/download/"
-    f"v5.5.2/gframework_game_tools-{WHEEL_VERSION}-py3-none-any.whl"
+    f"v5.6.0/gframework_game_tools-{WHEEL_VERSION}-py3-none-any.whl"
 )
-WHEEL_SHA256 = "78a438f1476f19052a5eb835f4214a65ace1af089efc4cf032f406fee6c5375e"
+WHEEL_SHA256 = "fbe4c79c3b516a51cf46e3a4293bdb5c6b3aa3f0252dabb52b3b120478d1db63"
 
 
 def _print_install_hint() -> None:

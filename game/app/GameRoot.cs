@@ -12,7 +12,6 @@ using GFramework.Godot.Input;
 using GFramework.Godot.Logging;
 using GFramework.Godot.UI;
 using Godot;
-using Microsoft.Extensions.Logging;
 using TemplateGame.Acceptance;
 using TemplateGame.Audio;
 using TemplateGame.Menu;
@@ -23,13 +22,12 @@ namespace TemplateGame.App;
 
 /// <summary>
 ///     Godot 原生根宿主：基于 <see cref="GodotGameHost" /> 托管架构生命周期、音频、专业分页设置、
-///     局内 ESC 暂停菜单、诊断与性能监控、调试台、帧率角标与受控验收流程。
+///     局内 ESC 暂停菜单、诊断运行时与性能监控、调试台、帧率角标与受控验收流程。
 /// </summary>
 public partial class GameRoot : GodotGameHost
 {
     private GameArchitecture? _architecture;
     private GameApplication? _application;
-    private ILoggerFactory? _loggerFactory;
     private GodotFpsOverlay? _fpsOverlay;
 #if DEBUG
     private GodotDebugConsoleOverlay? _debugConsole;
@@ -107,10 +105,10 @@ public partial class GameRoot : GodotGameHost
     internal Task OpenPauseMenuAsync() => Application.OpenPauseMenuAsync();
     internal Task ClosePauseMenuAsync() => Application.ClosePauseMenuAsync();
 
-    internal void OpenSettingsModal() => ObserveUiTask(OpenSettingsModalAsync());
-    internal void CloseSettingsModal(bool revertDraft = true) => ObserveUiTask(CloseSettingsModalAsync(revertDraft));
-    internal void OpenPauseMenu() => ObserveUiTask(OpenPauseMenuAsync());
-    internal void ClosePauseMenu() => ObserveUiTask(ClosePauseMenuAsync());
+    internal void OpenSettingsModal() => ObserveNonFatalUiAction(OpenSettingsModalAsync, nameof(OpenSettingsModalAsync));
+    internal void CloseSettingsModal(bool revertDraft = true) => ObserveNonFatalUiAction(() => CloseSettingsModalAsync(revertDraft), nameof(CloseSettingsModalAsync));
+    internal void OpenPauseMenu() => ObserveNonFatalUiAction(OpenPauseMenuAsync, nameof(OpenPauseMenuAsync));
+    internal void ClosePauseMenu() => ObserveNonFatalUiAction(ClosePauseMenuAsync, nameof(ClosePauseMenuAsync));
 
     internal void RequestStartGame() => _ = RequestAction(() => Application.StartGameAsync());
     internal void RequestRestartGame() => _ = RequestAction(() => Application.StartGameAsync());
@@ -124,14 +122,20 @@ public partial class GameRoot : GodotGameHost
             throw new InvalidOperationException("Scene exports MainMenuScene and GameplayScene are required on main.tscn.");
         }
 
+        _ = RegisterOwnedDisposable(new ShutdownActionDisposable(GodotLog.Shutdown));
+
         Transition = new SceneTransitionOverlay { Name = "SceneTransitionOverlay" };
         AddChild(Transition);
 
         var serializer = GameSettingsJsonContext.CreateSerializer();
         Serializer = serializer;
         Documents = Acceptance.CreateStorage(serializer);
+        if (Documents is IDisposable disposableDocuments)
+        {
+            _ = RegisterOwnedDisposable(disposableDocuments);
+        }
 
-        Audio = new GameAudioService { Name = "GameAudioService" };
+        Audio = RegisterOwnedNode(new GameAudioService { Name = "GameAudioService" });
         Acceptance.ConfigureAudio(Audio);
         AddChild(Audio);
 
@@ -147,8 +151,7 @@ public partial class GameRoot : GodotGameHost
         Settings.SettingsChanged += SyncRuntimeFromSettings;
         SyncRuntimeFromSettings();
 
-        _loggerFactory = CreateLoggerFactory();
-        _architecture = new GameArchitecture(this, dispatcher, _loggerFactory);
+        _architecture = new GameArchitecture(this, dispatcher, _diagnosticsRuntime!.LoggerFactory);
         await _architecture.InitializeAsync().ConfigureAwait(true);
     }
 
@@ -241,13 +244,8 @@ public partial class GameRoot : GodotGameHost
                 await _architecture.DestroyAsync().ConfigureAwait(true);
             }
 
-            ShutdownDiagnostics(cleanShutdown: !Lifecycle.HasFailed);
-            (Documents as IDisposable)?.Dispose();
+            FlushDiagnosticsBeforeShutdown();
             Audio?.Shutdown();
-            ReleaseOwnedNode(Audio);
-            _loggerFactory?.Dispose();
-            _loggerFactory = null;
-            GodotLog.Shutdown();
         }
     }
 
@@ -335,17 +333,6 @@ public partial class GameRoot : GodotGameHost
     }
 #endif
 
-    private static ILoggerFactory CreateLoggerFactory() =>
-        LoggerFactory.Create(static builder =>
-        {
-#if DEBUG
-            builder.SetMinimumLevel(LogLevel.Debug);
-#else
-            builder.SetMinimumLevel(LogLevel.Information);
-#endif
-            builder.AddProvider(GodotLog.Provider);
-        });
-
     private void SyncMainMenuBackdropSuspension()
     {
         if (UiRoot is null || !GodotObject.IsInstanceValid(UiRoot))
@@ -378,41 +365,6 @@ public partial class GameRoot : GodotGameHost
         }
 
         SyncDiagnosticsMonitorFromSettings();
-    }
-
-    private static void ObserveUiTask(Task task) => _ = RunObservedUiTaskAsync(task);
-
-    private static async Task RunObservedUiTaskAsync(Task task)
-    {
-        try
-        {
-            await task.ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            // 取消属于预期控制流。
-        }
-        catch (Exception ex)
-        {
-            GD.PushError($"[GameRoot] UI operation failed: {ex}");
-        }
-    }
-
-    private static void ReleaseOwnedNode(Node? node)
-    {
-        if (node is null || !GodotObject.IsInstanceValid(node))
-        {
-            return;
-        }
-
-        if (node.IsInsideTree())
-        {
-            node.QueueFree();
-        }
-        else
-        {
-            node.Free();
-        }
     }
 
     private async Task RunAcceptanceAsync()
@@ -451,5 +403,18 @@ public partial class GameRoot : GodotGameHost
         }
 
         await RequestQuitAsync().ConfigureAwait(true);
+    }
+
+    private sealed class ShutdownActionDisposable(Action onDispose) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                onDispose();
+            }
+        }
     }
 }

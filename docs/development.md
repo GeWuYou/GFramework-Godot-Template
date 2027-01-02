@@ -1,6 +1,6 @@
 # Development & Verification Guide
 
-This guide covers daily engineering workflows, `gft` quality gates, lockfile management, progressive-disclosure `AGENTS.md` files, and compile-time analyzer rules for `TemplateGame` (Godot `4.8` .NET + .NET `10.0.403` + GFramework `5.5.2`).
+This guide covers daily engineering workflows, `gft` quality gates, lockfile management, progressive-disclosure `AGENTS.md` files, and compile-time analyzer rules for `TemplateGame` (Godot `4.8` .NET + .NET `10.0.403` + GFramework `5.6.0`).
 
 ## 1. Environment Bootstrap
 
@@ -81,8 +81,8 @@ Never weaken, suppress, or downgrade enforced analyzer rules in `.editorconfig` 
   - `GF_Reflect_001` & `IL2026`/`IL3050`/`IL2060`/`IL2070`/`IL2075`: No runtime reflection, `dynamic`, or reflection JSON in production code.
   - `GF_Det_001`: Deterministic simulation APIs only.
 - **Godot, lifecycle & Meziantou gates**:
-  - `GF_Godot_001`–`GF_Godot_006`: `SetAnchorsAndOffsetsPreset`, generated `InputActions` & `LocalizationKeys`, theme facade discipline, allocation-clean frame loops, and `IStorage`/`GodotFileStorage` writes.
-  - `GF_Life_001`–`GF_Life_003`: Capture resource leases and event handles; never call `ConfigureAwait(false)` in Godot nodes or async architecture hosts.
+  - `GF_Godot_001`–`GF_Godot_009`: `SetAnchorsAndOffsetsPreset`, generated `InputActions`, `LocalizationKeys` (including format arity `GF_Godot_008`), `ThemeVariations`/`ThemeColors`/`ThemeFonts` (`GF_Godot_007`), theme facade discipline, allocation-clean frame loops, `IStorage`/`GodotFileStorage` writes, and shader parameter constants (`GF_Godot_009`).
+  - `GF_Life_001`–`GF_Life_005`: Capture resource leases and event handles; never call `ConfigureAwait(false)` in Godot nodes or async architecture hosts; avoid `async void` (`GF_Life_004`) and signal/event subscription leaks (`GF_Life_005`).
   - `MA0015`, `MA0025`, `MA0051`, `MA0056`: Enforced as build errors.
 
 ## Related Documentation

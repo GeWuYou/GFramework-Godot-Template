@@ -11,14 +11,16 @@ using TemplateGame.Localization;
 namespace TemplateGame.Settings;
 
 /// <summary>
-///     快捷键重绑设置页签：基于 <see cref="InputBindingDraft" /> 与 <see cref="GodotRebindRow" />
-///     提供草稿隔离重绑、保留键防护、冲突自动互换提示、单项及全局恢复默认与键鼠/手柄输入捕获。
+///     快捷键重绑设置页签：基于 <see cref="InputBindingDraft" />、<see cref="GodotRebindRow" /> 与
+///     <see cref="GodotRebindRowGroup" /> 提供草稿隔离重绑、互斥监听协调、保留键防护、冲突自动互换提示、
+///     单项及全局恢复默认与键鼠/手柄输入捕获。
 /// </summary>
 internal sealed class SettingsControlsSection(
     GameSettingsService settings,
     GameAudioService audio) : IGameSettingsSection<SettingsDraftSnapshot>
 {
     private readonly List<GodotRebindRow> _rebindRows = [];
+    private readonly GodotRebindRowGroup _rebindGroup = new();
     private SettingsDraftController<SettingsDraftSnapshot>? _draft;
     private InputBindingDraft _bindingDraft = null!;
     private string _builtLocale = string.Empty;
@@ -32,7 +34,7 @@ internal sealed class SettingsControlsSection(
     public string SectionId => "controls";
     public int Order => SettingsSectionOrders.Controls;
     public string Title => GameText.Tr(LocalizationKeys.L10n.SettingsTabControls);
-    internal bool IsListening => _rebindRows.Exists(static row => row.IsListening);
+    internal bool IsListening => _rebindGroup.IsAnyListening;
 
     public Control BuildContent(SettingsRowFactory rows, SettingsDraftController<SettingsDraftSnapshot> draft)
     {
@@ -117,25 +119,13 @@ internal sealed class SettingsControlsSection(
         }
     }
 
-    public bool HandleCancelInput()
-    {
-        var cancelled = false;
-        for (var i = 0; i < _rebindRows.Count; i++)
-        {
-            if (_rebindRows[i].IsListening)
-            {
-                _rebindRows[i].CancelListening();
-                cancelled = true;
-            }
-        }
-
-        return cancelled;
-    }
+    public bool HandleCancelInput() => _rebindGroup.CancelAllListening();
 
     public void ResetTransientState() => _ = HandleCancelInput();
 
     private void RebuildRebindRows()
     {
+        _rebindGroup.Clear();
         _rebindRows.Clear();
         foreach (var child in _rowsContainer.GetChildren())
         {
@@ -163,6 +153,7 @@ internal sealed class SettingsControlsSection(
             row.Controller.StateChanged += (_, _) => OnRowStateChanged(row);
             _rowsContainer.AddChild(row);
             _rebindRows.Add(row);
+            _ = _rebindGroup.Add(row);
         }
 
         GodotUiAudioBinder.AttachTree(_rowsContainer, audio);
@@ -204,14 +195,6 @@ internal sealed class SettingsControlsSection(
 
         if (source.IsListening)
         {
-            for (var i = 0; i < _rebindRows.Count; i++)
-            {
-                if (!ReferenceEquals(_rebindRows[i], source) && _rebindRows[i].IsListening)
-                {
-                    _rebindRows[i].CancelListening();
-                }
-            }
-
             return;
         }
 

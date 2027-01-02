@@ -1,3 +1,4 @@
+using GFramework.Godot.Generated;
 using GFramework.Godot.Typography;
 using Godot;
 
@@ -48,6 +49,8 @@ public enum UiTextSizePreset
 /// </summary>
 public static class UiTypography
 {
+    private static readonly StringName ThemeTokensType = new("ThemeTokens");
+
     private static readonly (StringName ThemeType, UiFontRole Role)[] ScaledThemeTypes =
     [
         (new StringName("Label"), UiFontRole.Body),
@@ -56,18 +59,18 @@ public static class UiTypography
         (new StringName("CheckBox"), UiFontRole.Body),
         (new StringName("OptionButton"), UiFontRole.Body),
         (new StringName("PopupMenu"), UiFontRole.Body),
-        (new StringName("PrimaryButton"), UiFontRole.Body),
-        (new StringName("SecondaryButton"), UiFontRole.Body),
-        (new StringName("DangerButton"), UiFontRole.Body),
-        (new StringName("MenuSecondaryButton"), UiFontRole.Body),
-        (new StringName("MenuSecondaryButtonCompact"), UiFontRole.Body),
-        (new StringName("SegmentedButton"), UiFontRole.Body),
-        (new StringName("CompactSecondaryButton"), UiFontRole.Muted),
-        (new StringName("TitleLabel"), UiFontRole.Title),
-        (new StringName("HeroTitleLabel"), UiFontRole.HeroTitle),
-        (new StringName("SectionLabel"), UiFontRole.Section),
-        (new StringName("MutedLabel"), UiFontRole.Muted),
-        (new StringName("NumericHudLabel"), UiFontRole.NumericHud)
+        (ThemeVariations.PrimaryButton, UiFontRole.Body),
+        (ThemeVariations.SecondaryButton, UiFontRole.Body),
+        (ThemeVariations.DangerButton, UiFontRole.Body),
+        (ThemeVariations.MenuSecondaryButton, UiFontRole.Body),
+        (ThemeVariations.MenuSecondaryButtonCompact, UiFontRole.Body),
+        (ThemeVariations.SegmentedButton, UiFontRole.Body),
+        (ThemeVariations.CompactSecondaryButton, UiFontRole.Muted),
+        (ThemeVariations.TitleLabel, UiFontRole.Title),
+        (ThemeVariations.HeroTitleLabel, UiFontRole.HeroTitle),
+        (ThemeVariations.SectionLabel, UiFontRole.Section),
+        (ThemeVariations.MutedLabel, UiFontRole.Muted),
+        (ThemeVariations.NumericHudLabel, UiFontRole.NumericHud)
     ];
 
     private static readonly GodotTextScaleCoordinator<UiFontRole, UiTextSizePreset> Coordinator = new(
@@ -100,6 +103,15 @@ public static class UiTypography
 
     /// <summary>解析指定档位与语义角色的像素字号。</summary>
     public static int ResolveSize(UiFontRole role, UiTextSizePreset preset) => Coordinator.ResolveSize(role, preset);
+
+    /// <summary>解析主题声明的正文字体令牌（由源生成 <see cref="ThemeFonts" /> 强类型绑定），缺失时回退至默认字体。</summary>
+    public static Font? ResolveBodyFont(Control control)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        return control.HasThemeFont(ThemeFonts.Body, ThemeTokensType)
+            ? control.GetThemeFont(ThemeFonts.Body, ThemeTokensType)
+            : control.GetThemeDefaultFont();
+    }
 
     /// <summary>为单个控件应用语义字号并自动追踪后续档位变化。</summary>
     public static void Apply(Control control, UiFontRole role) => Coordinator.Apply(control, role);

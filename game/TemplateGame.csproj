@@ -10,6 +10,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <GFrameworkGenerateBuildVersionInfo>true</GFrameworkGenerateBuildVersionInfo>
     <GFrameworkBuildVersionInfoNamespace>TemplateGame.App</GFrameworkBuildVersionInfoNamespace>
+    <GFrameworkPrimaryThemeFile>presentation/template_theme.tres</GFrameworkPrimaryThemeFile>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/TemplateGame.Core/TemplateGame.Core.csproj" />
