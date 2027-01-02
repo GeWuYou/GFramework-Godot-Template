@@ -49,6 +49,7 @@ public partial class SceneTransitionOverlay : GodotFadeTransitionCurtain
     /// <inheritdoc />
     protected override bool PrepareTransition()
     {
+        FadeColor = ResolveFadeColor();
         _headingLabel.Text = _nextHeading;
         _tipLayer.Visible = _nextShowHeading;
         _tipLayer.Modulate = new Color(1f, 1f, 1f, 0f);
@@ -57,10 +58,23 @@ public partial class SceneTransitionOverlay : GodotFadeTransitionCurtain
 
     private Color ResolveFadeColor()
     {
-        var activeTheme = GetWindow()?.Theme ?? ThemeDB.GetProjectTheme();
+        var activeTheme = ResolveActiveTheme();
         return activeTheme is not null
             ? new GodotThemeTokenReader(activeTheme).GetColor(ThemeColors.TransitionCurtainName, FallbackFadeColor)
             : FallbackFadeColor;
+    }
+
+    private Theme? ResolveActiveTheme()
+    {
+        for (var current = GetParent(); current is not null; current = current.GetParent())
+        {
+            if (current is Control { Theme: { } controlTheme })
+            {
+                return controlTheme;
+            }
+        }
+
+        return GetWindow()?.Theme ?? ThemeDB.GetProjectTheme();
     }
 
     private void BuildHeadingLayer()
