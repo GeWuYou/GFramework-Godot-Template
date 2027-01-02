@@ -139,6 +139,7 @@ def _replacement_pairs(cfg: RenameConfig) -> tuple[tuple[str, str], ...]:
         ("TEMPLATE_GAME_SMOKE_PASS", cfg.smoke_marker),
         ("TemplateGame", cfg.name),
         ("template_game", cfg.snake_name),
+        ("template_theme", f"{cfg.snake_name}_theme"),
         ("templategame", cfg.slug),
     )
 
@@ -146,6 +147,7 @@ def _replacement_pairs(cfg: RenameConfig) -> tuple[tuple[str, str], ...]:
 def _rename_segment(segment: str, cfg: RenameConfig) -> str:
     updated = segment.replace("TemplateGame", cfg.name)
     updated = updated.replace("template_game", cfg.snake_name)
+    updated = updated.replace("template_theme", f"{cfg.snake_name}_theme")
     updated = updated.replace("templategame", cfg.slug)
     return updated
 
@@ -221,15 +223,15 @@ jobs:
         with:
           dotnet-version: |
             10.0.403
-      - name: Install gframework-game-tools 2.4.0
+      - name: Install gframework-game-tools 2.4.1
         shell: bash
         env:
-          GFT_WHEEL_URL: https://github.com/GeWuYou/GFramework/releases/download/v5.4.0/gframework_game_tools-2.4.0-py3-none-any.whl
-          GFT_WHEEL_SHA256: 302233717f7eaceb3be2dabb5409069cf0a9830c70f70e7c97ae895619def091
+          GFT_WHEEL_URL: https://github.com/GeWuYou/GFramework/releases/download/v5.5.2/gframework_game_tools-2.4.1-py3-none-any.whl
+          GFT_WHEEL_SHA256: 78a438f1476f19052a5eb835f4214a65ace1af089efc4cf032f406fee6c5375e
         run: |
           set -euo pipefail
           venv_dir="$RUNNER_TEMP/gft-venv"
-          wheel_path="$RUNNER_TEMP/gframework_game_tools-2.4.0-py3-none-any.whl"
+          wheel_path="$RUNNER_TEMP/gframework_game_tools-2.4.1-py3-none-any.whl"
           python3 -m venv "$venv_dir"
           curl -fsSL "$GFT_WHEEL_URL" -o "$wheel_path"
           echo "${{GFT_WHEEL_SHA256}}  ${{wheel_path}}" | sha256sum -c -

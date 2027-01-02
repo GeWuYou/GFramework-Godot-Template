@@ -1,5 +1,6 @@
 using System.IO;
 using GFramework.Core.Abstractions.Diagnostics;
+using GFramework.Godot.Acceptance;
 using GFramework.Godot.Diagnostics;
 using Godot;
 using TemplateGame.Settings;
@@ -7,13 +8,15 @@ using TemplateGame.Settings;
 namespace TemplateGame.App;
 
 /// <summary>
-///     <see cref="GameRoot" /> 的运行时性能监控、诊断协调器与脱敏诊断包（ZIP）导出局部类。
+///     <see cref="GameRoot" /> 的运行时性能监控、诊断协调器、全局崩溃捕获与脱敏诊断包（ZIP）导出局部类。
 /// </summary>
 public partial class GameRoot
 {
+    private GodotDiagnosticsRootScope? _diagnosticsRoot;
     private GodotDiagnosticsCoordinator? _diagnostics;
+    private IDisposable? _crashHandlers;
+    private GodotFailureOverlay? _failureOverlay;
     private GodotPerformanceMonitorNode? _performanceMonitor;
-    private string? _smokeDiagnosticsRoot;
 
     internal SettingsDiagnosticsExportResult ExportDiagnosticBundleNow()
     {
@@ -22,10 +25,7 @@ public partial class GameRoot
             return new SettingsDiagnosticsExportResult(false, string.Empty, "Diagnostics unavailable.");
         }
 
-        var res = _diagnostics.ExportBundleWithWatermark(
-            "diag",
-            CaptureCoreDiagnosticEntries(),
-            _performanceMonitor);
+        var res = ExportFailureBundle();
         return FinalizeDiagnosticExport(res);
     }
 
@@ -39,6 +39,26 @@ public partial class GameRoot
 
         _ = RunDiagnosticBundleExportAsync(onCompleted);
     }
+
+    /// <inheritdoc />
+    protected override void OnHostFailure(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        if (IsSmokeMode || _failureOverlay is null || !IsInstanceValid(_failureOverlay))
+        {
+            base.OnHostFailure(exception);
+            return;
+        }
+
+        GD.PushError(exception.ToString());
+        _failureOverlay.ShowFailure(exception, "HostFailure");
+    }
+
+    private GodotDiagnosticExportResult ExportFailureBundle() =>
+        _diagnostics!.ExportBundleWithWatermark(
+            "diag",
+            CaptureCoreDiagnosticEntries(),
+            _performanceMonitor);
 
     private async Task RunDiagnosticBundleExportAsync(Action<SettingsDiagnosticsExportResult> onCompleted)
     {
@@ -70,24 +90,54 @@ public partial class GameRoot
 
     private void MountDiagnostics()
     {
-        var diagRoot = ResolveDiagnosticsRootPath();
-        _diagnostics = new GodotDiagnosticsCoordinator(
-            diagRoot,
-            GameVersion.Display,
-            skipEngineLogCollection: IsSmokeMode);
+        _diagnosticsRoot = Acceptance.CreateDiagnosticsRoot(tempDirectoryPrefix: "template_game_diag_smoke");
+        _diagnostics = _diagnosticsRoot.CreateCoordinator(GameVersion.Display);
+        _crashHandlers = _diagnostics.AttachGlobalCrashHandlers(
+            onUnhandledException: HandleObservedCrash,
+            markUnobservedTaskObserved: !IsSmokeMode);
+
+        _failureOverlay = new GodotFailureOverlay
+        {
+            Name = "FailureOverlay",
+            Layer = 125,
+            Coordinator = _diagnostics,
+            ExportHandler = ExportFailureBundle,
+            QuitHandler = ForceQuit
+        };
+        AddChild(_failureOverlay);
 
         _performanceMonitor = new GodotPerformanceMonitorNode
         {
             Name = "PerformanceMonitorNode",
             SessionId = _diagnostics.SessionId,
             EmitGodotWarnings = !IsSmokeMode,
-            LogDirectoryPath = IsSmokeMode ? null : Path.Combine(diagRoot, "perf_logs")
+            LogDirectoryPath = IsSmokeMode ? null : Path.Combine(_diagnosticsRoot.RootDirectory, "perf_logs")
         };
         AddChild(_performanceMonitor);
     }
 
+    private void HandleObservedCrash(Exception exception, string source)
+    {
+        if (IsSmokeMode || !IsInstanceValid(this))
+        {
+            return;
+        }
+
+        Callable.From(() => ShowFailureOverlay(exception, source)).CallDeferred();
+    }
+
+    private void ShowFailureOverlay(Exception exception, string source)
+    {
+        if (_failureOverlay is not null && IsInstanceValid(_failureOverlay) && !_failureOverlay.IsShowing)
+        {
+            _failureOverlay.ShowFailure(exception, source);
+        }
+    }
+
     private void ShutdownDiagnostics(bool cleanShutdown)
     {
+        _crashHandlers?.Dispose();
+        _crashHandlers = null;
         _performanceMonitor?.FlushLogWriter();
         if (_diagnostics is not null)
         {
@@ -99,6 +149,9 @@ public partial class GameRoot
             _diagnostics.Dispose();
             _diagnostics = null;
         }
+
+        _diagnosticsRoot?.Dispose();
+        _diagnosticsRoot = null;
     }
 
     private void SyncDiagnosticsMonitorFromSettings()
@@ -135,39 +188,11 @@ public partial class GameRoot
         return GodotDiagnosticEnvironmentCollector.BuildBundleEntries(env, snapshot, warnings, extra);
     }
 
-    private string ResolveDiagnosticsRootPath()
+    private void OpenDiagnosticsFolder(string? filePath)
     {
-        if (!IsSmokeMode)
-        {
-            return ProjectSettings.GlobalizePath("user://");
-        }
-
-        _smokeDiagnosticsRoot ??= Path.Combine(
-            Path.GetTempPath(),
-            $"template_game_diag_smoke_{System.Environment.ProcessId}");
-        return _smokeDiagnosticsRoot;
-    }
-
-    private static void OpenDiagnosticsFolder(string? filePath)
-    {
-        var dir = string.IsNullOrWhiteSpace(filePath)
-            ? Path.Combine(ProjectSettings.GlobalizePath("user://"), "diagnostic_bundles")
+        var overrideDir = string.IsNullOrWhiteSpace(filePath)
+            ? null
             : Path.GetDirectoryName(filePath);
-        if (string.IsNullOrWhiteSpace(dir))
-        {
-            return;
-        }
-
-        try
-        {
-            Directory.CreateDirectory(dir);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            GD.PushWarning($"Failed to create diagnostics export directory '{dir}': {ex.Message}");
-            return;
-        }
-
-        OS.ShellOpen(dir);
+        _ = _diagnostics?.OpenExportFolder(overrideDir);
     }
 }

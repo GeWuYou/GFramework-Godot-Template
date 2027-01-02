@@ -56,17 +56,19 @@ jobs:
           test -f "game_tools.toml"
           test -f "src/$SMOKE_PROJECT_NAME.Core/$SMOKE_PROJECT_NAME.Core.csproj"
           test -f "game/$SMOKE_PROJECT_NAME.csproj"
+          test -f "game/presentation/rename_smoke_game_theme.tres"
           test -f "tests/$SMOKE_PROJECT_NAME.Core.Tests/$SMOKE_PROJECT_NAME.Core.Tests.csproj"
 
           test ! -e "TemplateGame.sln"
           test ! -e "src/TemplateGame.Core"
           test ! -e "game/TemplateGame.csproj"
+          test ! -e "game/presentation/template_theme.tres"
           test ! -e "tests/TemplateGame.Core.Tests"
           test ! -e "scripts/rename_project.py"
           test ! -e "scripts/tests/test_rename_project.py"
           test ! -e ".github/workflows/validate-rename-project.yml"
 
-          if grep -R -n -E 'TemplateGame|template_game|templategame|TEMPLATE_GAME_SMOKE_PASS|TEMPLATE_GAME_EXPORT_OPENING_PASS' . \
+          if grep -R -n -E 'TemplateGame|template_game|template_theme|templategame|TEMPLATE_GAME_SMOKE_PASS|TEMPLATE_GAME_EXPORT_OPENING_PASS' . \
             --exclude-dir=.git \
             --exclude-dir=.godot \
             --exclude-dir=bin \
@@ -135,6 +137,7 @@ jobs:
               "game_tools.toml",
               "src/$env:SMOKE_PROJECT_NAME.Core/$env:SMOKE_PROJECT_NAME.Core.csproj",
               "game/$env:SMOKE_PROJECT_NAME.csproj",
+              "game/presentation/rename_smoke_game_theme.tres",
               "tests/$env:SMOKE_PROJECT_NAME.Core.Tests/$env:SMOKE_PROJECT_NAME.Core.Tests.csproj"
           )
           foreach ($path in $requiredPaths) {
@@ -147,6 +150,7 @@ jobs:
               "TemplateGame.sln",
               "src/TemplateGame.Core",
               "game/TemplateGame.csproj",
+              "game/presentation/template_theme.tres",
               "tests/TemplateGame.Core.Tests",
               "scripts/rename_project.py",
               "scripts/tests/test_rename_project.py",
@@ -160,7 +164,7 @@ jobs:
 
           $matches = Get-ChildItem -Path . -File -Recurse |
               Where-Object { $_.FullName -notmatch '[\\/](\.git|\.godot|bin|obj)[\\/]' } |
-              Select-String -CaseSensitive -Pattern 'TemplateGame', 'template_game', 'templategame', 'TEMPLATE_GAME_SMOKE_PASS', 'TEMPLATE_GAME_EXPORT_OPENING_PASS'
+              Select-String -CaseSensitive -Pattern 'TemplateGame', 'template_game', 'template_theme', 'templategame', 'TEMPLATE_GAME_SMOKE_PASS', 'TEMPLATE_GAME_EXPORT_OPENING_PASS'
 
           if ($matches) {
               $matches | ForEach-Object { Write-Host $_ }

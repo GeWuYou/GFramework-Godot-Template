@@ -40,7 +40,7 @@ msgid "l10n.common.gameplay_heading"
 msgstr "对局演示"
 
 msgid "l10n.common.gameplay_info_body"
-msgstr "内置展示 GFramework 5.5.0 的 GodotToastStack、GodotAnchoredPopover 与 GuardedSaveWorkflow。"
+msgstr "内置展示 GFramework 5.5.2 的 GodotToastStack、GodotAnchoredPopover 与 GuardedSaveWorkflow。"
 
 msgid "l10n.common.gameplay_stats"
 msgstr "回合：{0}  |  分数：{1}  |  生命：{2}"

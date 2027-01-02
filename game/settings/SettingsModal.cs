@@ -11,11 +11,12 @@ namespace TemplateGame.Settings;
 
 /// <summary>
 ///     基于 <see cref="GodotSettingsModal" /> 装配的分类标签式系统设置弹窗：
-///     复用框架提供的槽位模态壳、分段页签栏、安全滚动、4 秒恢复默认二次确认与三态未保存确认守卫。
+///     直接接入框架 <see cref="IGameSettingsSection{TDraft}" />（含 <c>ResetTransientState</c>），
+///     复用槽位模态壳、分段页签栏、安全滚动、4 秒恢复默认二次确认与三态未保存确认守卫。
 /// </summary>
 internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUiInitialFocus, IGodotUiLifecycle
 {
-    private readonly List<ITemplateSettingsSection> _sections = [];
+    private readonly List<IGameSettingsSection<SettingsDraftSnapshot>> _sections = [];
     private readonly SettingsDraftController<SettingsDraftSnapshot> _draftController = new(
         SettingsDraftEqualityComparer.Instance,
         static snapshot => snapshot.DeepCopy());
@@ -26,7 +27,6 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
     private SettingsControlsSection? _controlsSection;
     private SettingsDiagnosticsSection? _diagnosticsSection;
     private GodotSettingsModal? _modal;
-    private bool _syncing;
 
     internal SettingsModal()
     {
@@ -49,7 +49,7 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
         GameSettingsService settings,
         GameAudioService audio,
         SettingsDiagnosticsActions? diagnosticsActions = null,
-        IEnumerable<ITemplateSettingsSection>? customSections = null)
+        IEnumerable<IGameSettingsSection<SettingsDraftSnapshot>>? customSections = null)
     {
         _settings = settings;
         _audio = audio;
@@ -72,11 +72,7 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
 
     internal void SetNextCloseRevertDraft(bool revertDraft) => _modal?.SetNextCloseRevertDraft(revertDraft);
 
-    internal void SelectTab(int index)
-    {
-        ResetAllSectionTransients();
-        _modal?.SelectTab(index);
-    }
+    internal void SelectTab(int index) => _modal?.SelectTab(index);
 
     /// <inheritdoc />
     public Control? GetInitialFocusControl() => _modal?.GetInitialFocusControl();
@@ -96,7 +92,7 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
     public Task<bool> HandleActionAsync(UiInputAction action, CancellationToken cancellationToken = default) =>
         _modal?.HandleActionAsync(action, cancellationToken) ?? Task.FromResult(false);
 
-    private void BuildModal(IEnumerable<ITemplateSettingsSection>? customSections)
+    private void BuildModal(IEnumerable<IGameSettingsSection<SettingsDraftSnapshot>>? customSections)
     {
         _sections.Clear();
         _controlsSection = new SettingsControlsSection(_settings, _audio);
@@ -132,7 +128,7 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
             RevertLivePreviewAsync);
         foreach (var section in _sections)
         {
-            _modal.RegisterDraftSection(new TemplateSectionAdapter(section, CaptureDraftFromSections, () => _syncing, SetSyncing));
+            _modal.RegisterDraftSection(section);
         }
 
         _modal.Opened += (_, _) => Opened?.Invoke();
@@ -199,7 +195,7 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
 
     private void OnPreviewLocale(string locale)
     {
-        if (_syncing || !_draftController.HasActiveDraft)
+        if (!_draftController.HasActiveDraft)
         {
             return;
         }
@@ -212,7 +208,7 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
 
     private void OnPreviewAudio(bool muted, float master, float bgm, float ambient, float sfx, float ui)
     {
-        if (_syncing || !_draftController.HasActiveDraft)
+        if (!_draftController.HasActiveDraft)
         {
             return;
         }
@@ -230,19 +226,6 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
         return Task.CompletedTask;
     }
 
-    private SettingsDraftSnapshot CaptureDraftFromSections(SettingsDraftSnapshot current)
-    {
-        var draft = current;
-        for (var i = 0; i < _sections.Count; i++)
-        {
-            draft = _sections[i].WriteToDraft(draft);
-        }
-
-        return draft;
-    }
-
-    private void SetSyncing(bool value) => _syncing = value;
-
     private void ResetAllSectionTransients()
     {
         for (var i = 0; i < _sections.Count; i++)
@@ -252,40 +235,4 @@ internal sealed partial class SettingsModal : Control, IUiActionTarget, IGodotUi
     }
 
     private void RefreshLocalizedTexts() => _modal?.RefreshLocalizedTexts();
-
-    private sealed class TemplateSectionAdapter(
-        ITemplateSettingsSection inner,
-        Func<SettingsDraftSnapshot, SettingsDraftSnapshot> captureAll,
-        Func<bool> isSyncing,
-        Action<bool> setSyncing) : IGameSettingsSection<SettingsDraftSnapshot>
-    {
-        public string SectionId => inner.SectionId;
-        public string Title => inner.ResolveTabTitle();
-        public int Order => inner.Order;
-
-        public Control BuildContent(SettingsRowFactory rows, SettingsDraftController<SettingsDraftSnapshot> draft) =>
-            inner.BuildContent(rows, () => { if (!isSyncing() && draft.HasActiveDraft) { _ = draft.Update(captureAll); } });
-
-        public void SyncFromDraft(SettingsDraftSnapshot draft)
-        {
-            setSyncing(true);
-            try { inner.SyncFromDraft(draft); }
-            finally { setSyncing(false); }
-        }
-
-        public void RefreshLocalizedTexts() => inner.RefreshLocalizedTexts();
-
-        public bool HandleCancelInput()
-        {
-            if (inner.HandleCancelInput())
-            {
-                return true;
-            }
-
-            inner.ResetTransientState();
-            return false;
-        }
-
-        public SettingsDraftSnapshot ResetSectionToDefaults(SettingsDraftSnapshot currentDraft, SettingsDraftSnapshot defaultDraft) => defaultDraft;
-    }
 }

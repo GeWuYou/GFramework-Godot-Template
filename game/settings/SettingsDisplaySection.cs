@@ -1,5 +1,6 @@
 using System.Globalization;
 using GFramework.Game.Abstractions.Setting.Data;
+using GFramework.Game.Setting;
 using GFramework.Godot.Generated;
 using GFramework.Godot.UI.Settings;
 using Godot;
@@ -11,9 +12,9 @@ namespace TemplateGame.Settings;
 /// <summary>
 ///     显示与视频设置页签：语言、窗口模式、分辨率、垂直同步、帧率上限、界面缩放、文字字号与帧率角标。
 /// </summary>
-internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : ITemplateSettingsSection
+internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : IGameSettingsSection<SettingsDraftSnapshot>
 {
-    private Action _markDirty = static () => { };
+    private SettingsDraftController<SettingsDraftSnapshot>? _draft;
     private bool _syncing;
 
     private HBoxContainer _languageRow = null!;
@@ -44,11 +45,11 @@ internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : I
 
     public string SectionId => "display";
     public int Order => SettingsSectionOrders.General;
-    public string ResolveTabTitle() => GameText.Tr(LocalizationKeys.L10n.SettingsTabDisplay);
+    public string Title => GameText.Tr(LocalizationKeys.L10n.SettingsTabDisplay);
 
-    public Control BuildContent(SettingsRowFactory rows, Action markDirty)
+    public Control BuildContent(SettingsRowFactory rows, SettingsDraftController<SettingsDraftSnapshot> draft)
     {
-        _markDirty = markDirty;
+        _draft = draft;
         var box = SettingsSectionUiHelpers.CreatePageColumn();
         BuildWindowRows(box, rows);
         box.AddChild(new HSeparator());
@@ -78,7 +79,23 @@ internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : I
         }
     }
 
-    public SettingsDraftSnapshot WriteToDraft(SettingsDraftSnapshot draft)
+    public bool HandleCancelInput() => false;
+
+    public SettingsDraftSnapshot ResetSectionToDefaults(SettingsDraftSnapshot currentDraft, SettingsDraftSnapshot defaultDraft) =>
+        currentDraft with
+        {
+            Language = defaultDraft.Language,
+            WindowMode = defaultDraft.WindowMode,
+            ResolutionWidth = defaultDraft.ResolutionWidth,
+            ResolutionHeight = defaultDraft.ResolutionHeight,
+            VSync = defaultDraft.VSync,
+            MaxFps = defaultDraft.MaxFps,
+            UiScale = defaultDraft.UiScale,
+            TextScaleIndex = defaultDraft.TextScaleIndex,
+            ShowFpsCounter = defaultDraft.ShowFpsCounter
+        };
+
+    private SettingsDraftSnapshot WriteToDraft(SettingsDraftSnapshot draft)
     {
         var locale = _languageOption.Selected == 1 ? GameText.EnglishLocale : GameText.DefaultLocale;
         var windowMode = (WindowDisplayMode)Math.Clamp(_windowModeOption.Selected, 0, 2);
@@ -198,7 +215,7 @@ internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : I
 
         var locale = index == 1 ? GameText.EnglishLocale : GameText.DefaultLocale;
         onPreviewLocale(locale);
-        _markDirty();
+        NotifyDirty();
     }
 
     private void OnWindowModeSelected(int index)
@@ -209,9 +226,9 @@ internal sealed class SettingsDisplaySection(Action<string> onPreviewLocale) : I
 
     private void NotifyDirty()
     {
-        if (!_syncing)
+        if (!_syncing && _draft is { HasActiveDraft: true })
         {
-            _markDirty();
+            _ = _draft.Update(WriteToDraft);
         }
     }
 

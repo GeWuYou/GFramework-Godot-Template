@@ -1,3 +1,4 @@
+using GFramework.Game.Setting;
 using GFramework.Godot.Generated;
 using GFramework.Godot.UI.Settings;
 using Godot;
@@ -8,12 +9,12 @@ namespace TemplateGame.Settings;
 /// <summary>
 ///     诊断与日志导出设置页签：低开销性能监控开关、自动告警日志开关与一键脱敏诊断包（ZIP）导出卡片。
 /// </summary>
-internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
+internal sealed class SettingsDiagnosticsSection : IGameSettingsSection<SettingsDraftSnapshot>
 {
     private SettingsDiagnosticsActions? _actions;
     private SettingsDiagnosticsExportResult? _lastResult;
     private string? _lastExportedPath;
-    private Action _markDirty = static () => { };
+    private SettingsDraftController<SettingsDraftSnapshot>? _draft;
     private bool _syncing;
     private bool _exportInFlight;
 
@@ -32,7 +33,7 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
 
     public string SectionId => "diagnostics";
     public int Order => SettingsSectionOrders.Advanced;
-    public string ResolveTabTitle() => GameText.Tr(LocalizationKeys.L10n.SettingsTabDiagnostics);
+    public string Title => GameText.Tr(LocalizationKeys.L10n.SettingsTabDiagnostics);
 
     internal void SetActions(SettingsDiagnosticsActions? actions)
     {
@@ -40,9 +41,9 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
         UpdateActionStates();
     }
 
-    public Control BuildContent(SettingsRowFactory rows, Action markDirty)
+    public Control BuildContent(SettingsRowFactory rows, SettingsDraftController<SettingsDraftSnapshot> draft)
     {
-        _markDirty = markDirty;
+        _draft = draft;
         var box = SettingsSectionUiHelpers.CreatePageColumn();
 
         _monitoringHeader = rows.CreateSectionHeader(string.Empty);
@@ -52,21 +53,12 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
         (_perfMonitoringRow, _perfMonitoringLabel, _perfMonitoringToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
         {
             UpdateChildStates();
-            if (!_syncing)
-            {
-                _markDirty();
-            }
+            NotifyDirty();
         });
         _perfMonitoringToggle.Name = "PerfMonitoringToggle";
         box.AddChild(_perfMonitoringRow);
 
-        (_perfAutoWarnRow, _perfAutoWarnLabel, _perfAutoWarnToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ =>
-        {
-            if (!_syncing)
-            {
-                _markDirty();
-            }
-        });
+        (_perfAutoWarnRow, _perfAutoWarnLabel, _perfAutoWarnToggle) = rows.CreateToggleRow(string.Empty, initialValue: true, _ => NotifyDirty());
         _perfAutoWarnToggle.Name = "PerfAutoLogWarningsToggle";
         box.AddChild(_perfAutoWarnRow);
 
@@ -93,11 +85,28 @@ internal sealed class SettingsDiagnosticsSection : ITemplateSettingsSection
         }
     }
 
-    public SettingsDraftSnapshot WriteToDraft(SettingsDraftSnapshot draft) => draft with
+    public bool HandleCancelInput() => false;
+
+    public SettingsDraftSnapshot ResetSectionToDefaults(SettingsDraftSnapshot currentDraft, SettingsDraftSnapshot defaultDraft) =>
+        currentDraft with
+        {
+            PerfMonitoringEnabled = defaultDraft.PerfMonitoringEnabled,
+            PerfAutoLogWarnings = defaultDraft.PerfAutoLogWarnings
+        };
+
+    private SettingsDraftSnapshot WriteToDraft(SettingsDraftSnapshot draft) => draft with
     {
         PerfMonitoringEnabled = _perfMonitoringToggle.ButtonPressed,
         PerfAutoLogWarnings = _perfAutoWarnToggle.ButtonPressed
     };
+
+    private void NotifyDirty()
+    {
+        if (!_syncing && _draft is { HasActiveDraft: true })
+        {
+            _ = _draft.Update(WriteToDraft);
+        }
+    }
 
     public void RefreshLocalizedTexts()
     {
